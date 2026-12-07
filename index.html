@@ -204,7 +204,7 @@ function text(ls,x,y,size,{color="#fff",hl=null,bottom=false,family=MF(),weight=
       if(em&&hl==="marker"){ctx.fillStyle="rgba(255,225,77,.85)";ctx.fillRect(cx-4,cy-fs*.3,w+8,fs*.38)}
       const isSmall=k.length>1&&k[li]<1;let bc=bigC==="pill"?"#4B3832":bigC==="same"?color:resolve(bigC,color);
       const lum=h=>{h=(h||"").replace("#","");if(h.length===3)h=h.replace(/./g,"$&$&");return h.length<6?765:parseInt(h.slice(0,2),16)+parseInt(h.slice(2,4),16)+parseInt(h.slice(4,6),16)};
-      if(bigC!=="pill"&&lum(bc)>600&&lum(color)<300)bc=CATS[cat].bg; // 밝은 배경에선 카테고리색
+      if(bigC!=="pill"&&lum(bc)>450&&lum(color)<300)bc=CATS[cat].bg; // 밝은 배경에선 카테고리색
       const fc=em&&hl&&hl!=="marker"?hl:(isSmall?bc:color),light=/^#f/i.test(fc)||fc==="#fff";
       ctx.save();if(shadow||light){ctx.shadowColor="rgba(0,0,0,.55)";ctx.shadowBlur=16;ctx.shadowOffsetY=3}
       ctx.fillStyle=fc;ctx.fillText(seg,cx,cy);ctx.restore();cx+=w}

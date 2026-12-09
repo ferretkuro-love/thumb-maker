@@ -372,9 +372,12 @@ function render(o){
   if(p==="A"){photo?cover(photo,0,0,S,S):holder(0,0,S,S);grad(500,band==="off"?.66:.5);badge(c);
     const pl=band==="off"?null:resolve(band,"#FFE14D");
     text(ec==="auto"?ls.map(l=>l.map(s=>[s[0],false])):ls,M+(pl?12:0),S-M,fit(ls,128,BOLD),{bottom:true,color:autoInk("#fff"),hl:resolve(ec,null),plate:pl})}
-  if(p==="B"){ctx.fillStyle=c.bg;ctx.fillRect(0,0,S,S);const top=Math.round(S*.65);photo?cover(photo,0,0,S,top):holder(0,0,S,top);badge(c);
-    const sz=fit(ls,ls.length>1?88:112,BOLD),bh=scales(ls).reduce((a,v)=>a+sz*v*1.12,0);const lightBlock=lumHex(c.bg)>400,BC0=bigC;if(lightBlock&&bigC!=="pill")bigC="same"; // 노란 블록 위엔 진한 글씨, 작은 줄도 같은 색
-    text(ls,M,top+(S-top-bh)/2,sz,{color:resolve(tc,lightBlock?c.fg:"#fff"),hl:resolve(ec,"marker")});bigC=BC0}
+  if(p==="B"){ // 사진은 화면 전체, 색 블록은 글자 높이에 딱 맞게 (글자는 A와 같은 크기)
+    photo?cover(photo,0,0,S,S):holder(0,0,S,S);badge(c);
+    const sz=fit(ls,120,BOLD),k=scales(ls),bh=k.reduce((a,v)=>a+sz*v*1.12,0),pad=40,top=S-bh-pad*2;
+    ctx.save();ctx.shadowColor="rgba(0,0,0,.22)";ctx.shadowBlur=24;ctx.shadowOffsetY=-4;ctx.fillStyle=c.bg;ctx.fillRect(0,top,S,S-top);ctx.restore();
+    const lightBlock=lumHex(c.bg)>400,BC0=bigC;if(lightBlock&&bigC!=="pill")bigC="same"; // 노란 블록 위엔 진한 글씨, 작은 줄도 같은 색
+    text(ls,M,top+pad-sz*.04,sz,{color:resolve(tc,lightBlock?c.fg:"#fff"),hl:resolve(ec,"marker")});bigC=BC0}
   if(p==="C"){ctx.fillStyle="#F5F3EE";ctx.fillRect(0,0,S,S);badge(c);text(ls,M,290,fit(ls,156,BOLD),{color:resolve(tc,"#111"),hl:resolve(ec,c.bg)});
     if(photo){ctx.save();ctx.beginPath();ctx.roundRect(S-M-300,S-M-300,300,300,24);ctx.clip();cover(photo,S-M-300,S-M-300,300,300);ctx.restore()}}
   if(p==="D"){photo?cover(photo,0,0,S,S):holder(0,0,S,S);const w=(plain(ls).pop()||"").trim();

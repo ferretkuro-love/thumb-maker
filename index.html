@@ -100,6 +100,14 @@ details#more summary{min-height:52px;display:flex;align-items:center;gap:8px;fon
       <input type="text" id="em" placeholder="예: 빌려봤다" autocomplete="off">
     </div>
 
+    <div>
+      <label class="lab" for="hook">후킹 문구 <span class="small">(10자 안팎 한 줄 · 엔터로 두 줄)</span></label>
+      <textarea id="hook" rows="1" placeholder="예: 한국어로 다 된다고? / 핑크도 있음 / 30% 할인 ~12/31" autocomplete="off"></textarea>
+      <div class="chips" id="hookStyles" style="margin-top:8px"></div>
+      <div class="chips" id="hookPos" style="margin-top:8px"></div>
+      <div class="chips" id="hookCols" style="margin-top:8px"></div>
+    </div>
+
     <details id="more"><summary>세부 설정 <span class="small">글자색·라벨·워터마크 등</span></summary><div class="moreIn">
     <div><span class="lab">제목 폰트</span><div class="chips" id="fonts"></div></div>
     <div><span class="lab">글자색</span><div class="chips" id="tcs"></div></div>
@@ -411,6 +419,38 @@ function retro(c,ls){
     for(let k=0;k<24;k++){const a=k*Math.PI/12,rr=k%2?r*.82:r;ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fill();ctx.lineWidth=5;ctx.stroke();
     let fs=52;ctx.font=`400 ${fs}px "Black Han Sans"`;while(fs>30&&ctx.measureText(lb).width>r*1.4){fs-=2;ctx.font=`400 ${fs}px "Black Han Sans"`}
     ctx.fillStyle="#111";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(lb,0,2);ctx.textAlign="left";ctx.textBaseline="alphabetic"})}}
+let hookStyle="badge",hookPos="mr",hookCol="#FFE14D";
+const HOOK_STYLES=[["badge","원형 스티커"],["bubble","말풍선"],["ribbon","사선 띠"],["marker","형광펜 손글씨"],["chip","태그"]];
+const HOOK_POS=[["mr","오른쪽 중간"],["tr","오른쪽 위"],["mc","가운데"],["ml","왼쪽 중간"]];
+const HOOK_COLS=[["#FFE14D","노랑"],["#FF4D4D","빨강"],["cat","카테고리색"],["#FFFFFF","흰색"]];
+function hook(p){ // 후킹 문구: 썸네일 중간에 짧은 한 줄을 스티커·말풍선 등으로 얹는다 (목록 230px에서도 읽히게 1080 기준 56px 이상)
+  const raw=$("hook").value.trim();if(!raw||p==="E")return;
+  const lines=raw.split(/\n|\|/).map(t=>t.trim()).filter(Boolean).slice(0,2),c=CATS[cat];
+  const col=hookCol==="cat"?c.bg:hookCol,ink=lumHex(col)>400?"#111111":"#FFFFFF";
+  const P={mr:[S-270,S*.44],tr:[S-250,250],mc:[S/2,S*.44],ml:[300,S*.44]}[hookPos];
+  const fam=hookStyle==="marker"?'"Gaegu"':BOLD,wt=hookStyle==="marker"?700:900;
+  let fs=hookStyle==="marker"?92:hookStyle==="badge"?66:72;const maxW=hookStyle==="badge"?330:hookStyle==="chip"?S-2*M:560;
+  const setF=()=>{ctx.font=`${wt} ${fs}px ${fam}`;try{ctx.letterSpacing=(hookStyle==="marker"?0:-fs*.02)+"px"}catch(e){}};
+  setF();while(fs>56&&lines.some(t=>ctx.measureText(t).width>maxW)){fs-=4;setF()}
+  const W=Math.max(...lines.map(t=>ctx.measureText(t).width)),lh=fs*1.12,H=lh*lines.length;
+  const textAt=(x,y,color,align="center")=>{ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";lines.forEach((t,i)=>ctx.fillText(t,x,y-H/2+lh*(i+.5)+fs*.04));ctx.textAlign="left";ctx.textBaseline="alphabetic"};
+  ctx.save();
+  if(hookStyle==="badge"){const R=Math.max(W,H)/2+46;rot(P[0],P[1],-10,()=>{
+      ctx.fillStyle="#111";ctx.beginPath();ctx.arc(8,10,R,0,7);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.fill();
+      ctx.lineWidth=7;ctx.strokeStyle="#111";ctx.stroke();ctx.setLineDash([10,9]);ctx.lineWidth=3;ctx.strokeStyle=ink==="#111111"?"rgba(0,0,0,.35)":"rgba(255,255,255,.6)";ctx.beginPath();ctx.arc(0,0,R-16,0,7);ctx.stroke();ctx.setLineDash([]);
+      setF();textAt(0,0,ink)})}
+  if(hookStyle==="bubble"){const w=W+90,h=H+60;rot(P[0],P[1],-3,()=>{const x=-w/2,y=-h/2,path=()=>{ctx.beginPath();ctx.roundRect(x,y,w,h,h/2>60?60:h/2);ctx.moveTo(x+w*.22,y+h-2);ctx.lineTo(x+w*.14,y+h+54);ctx.lineTo(x+w*.42,y+h-2)};
+      ctx.save();ctx.translate(9,10);path();ctx.fillStyle="#111";ctx.fill();ctx.restore();
+      path();ctx.fillStyle=hookCol==="#FFE14D"?"#FFFFFF":col;ctx.fill();ctx.lineWidth=6;ctx.strokeStyle="#111";ctx.stroke();
+      ctx.fillStyle=hookCol==="#FFE14D"?"#FFFFFF":col;ctx.fillRect(x+w*.22+4,y+h-8,w*.2-8,12);setF();textAt(0,0,hookCol==="#FFE14D"?"#111111":ink)})}
+  if(hookStyle==="ribbon"){const w=W+140,h=H+40;rot(P[0],P[1],-7,()=>{ctx.fillStyle="rgba(0,0,0,.35)";ctx.fillRect(-w/2+8,-h/2+10,w,h);ctx.fillStyle=col;ctx.beginPath();
+      ctx.moveTo(-w/2-30,-h/2);ctx.lineTo(w/2+30,-h/2);ctx.lineTo(w/2,0);ctx.lineTo(w/2+30,h/2);ctx.lineTo(-w/2-30,h/2);ctx.lineTo(-w/2,0);ctx.closePath();ctx.fill();setF();textAt(0,0,ink)})}
+  if(hookStyle==="marker"){rot(P[0],P[1],-5,()=>{lines.forEach((t,i)=>{const tw=ctx.measureText(t).width,y=-H/2+lh*(i+.5);ctx.fillStyle=col;ctx.globalAlpha=.92;
+        ctx.beginPath();ctx.moveTo(-tw/2-24,y-fs*.32);ctx.lineTo(tw/2+28,y-fs*.38);ctx.lineTo(tw/2+20,y+fs*.42);ctx.lineTo(-tw/2-28,y+fs*.36);ctx.closePath();ctx.fill();ctx.globalAlpha=1});
+      setF();textAt(0,0,ink)})}
+  if(hookStyle==="chip"){const lab=$("label").value.trim(),y0=lab?M-16+BH+22:M-16,w=W+64,h=H+28;ctx.fillStyle="#111";ctx.beginPath();ctx.roundRect(M-16,y0,w,h,h/2);ctx.fill();
+      setF();textAt(M-16+w/2,y0+h/2,col==="#111111"?"#FFE14D":col)}
+  ctx.restore();try{ctx.letterSpacing="0px"}catch(e){}}
 function render(o){
   const c=CATS[cat],p=o.p,ls=parse($("text").value);
   const T=tc,E=ec,BG=baBg,BC=bigC,BD=band;tc=o.tc??tc;ec=o.ec??ec;baBg=o.bg??baBg;bigC=o.big??bigC;band=o.band??band;
@@ -430,6 +470,7 @@ function render(o){
     if(w){ctx.font=`400 96px ${CUTE}`;const tw=ctx.measureText(w).width;const ink=autoInk("#fff");text([[[w,false]]],S-M-tw,S-M,96,{bottom:true,family:CUTE,weight:400,shadow:ink==="#fff",color:ink})}}
   if(p==="E")beforeAfter(c,ls);
   if(p==="F")sticker(c,ls);if(p==="G")polaroid(c,ls);if(p==="H")retro(c,ls);if(p==="I")colorSticker(c,ls);if(p==="J")tape(c,ls);if(p==="K")bubble(c,ls);
+  hook(p);
   watermark(p);
   tc=T;ec=E;baBg=BG;bigC=BC;band=BD;
 }
@@ -452,10 +493,10 @@ function drawVariants(){clearTimeout(vtimer);vtimer=setTimeout(()=>{
   cb.onclick=e=>{const b=e.target.closest(".var");if(!b)return;preset=cvs[+b.dataset.i].p;tc="auto";ec="auto";syncChips();draw(true)};
   box.onclick=e=>{const b=e.target.closest(".var");if(!b)return;const v=vs[+b.dataset.i];
     preset=v.p;if(v.big)bigC=v.big;if(v.band)band=v.band;if(v.tc)tc=v.tc;else tc="auto";ec=v.ec||"auto";if(v.bg)baBg=v.bg;syncChips();draw(true)}},150)}
-function syncChips(){[["bands",band],["bigs",bigC],["sizes",sizeMode],["fonts",mf],["presets",preset],["tcs",tc],["ecs",ec],["bgs",baBg],["cats",cat]].forEach(([id,v])=>$(id).querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c.dataset.k===v)))}
-function memo(){try{const all=JSON.parse(localStorage.getItem("thumbCat")||"{}");all[cat]={label:$("label").value,sizeMode,bigC,band,vivid,mf,preset,tc,ec,baBg,baTop:$("baTop").value,baSub:$("baSub").value};localStorage.setItem("thumbCat",JSON.stringify(all))}catch(e){}}
+function syncChips(){[["hookStyles",hookStyle],["hookPos",hookPos],["hookCols",hookCol],["bands",band],["bigs",bigC],["sizes",sizeMode],["fonts",mf],["presets",preset],["tcs",tc],["ecs",ec],["bgs",baBg],["cats",cat]].forEach(([id,v])=>$(id).querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c.dataset.k===v)))}
+function memo(){try{const all=JSON.parse(localStorage.getItem("thumbCat")||"{}");all[cat]={label:$("label").value,sizeMode,bigC,band,vivid,hookStyle,hookPos,hookCol,mf,preset,tc,ec,baBg,baTop:$("baTop").value,baSub:$("baSub").value};localStorage.setItem("thumbCat",JSON.stringify(all))}catch(e){}}
 function recall(){try{const m=(JSON.parse(localStorage.getItem("thumbCat")||"{}"))[cat];if(!m)return false;
-  $("label").value=m.label??CATS[cat].label;preset=m.preset||"auto";mf=m.mf||"auto";sizeMode=m.sizeMode||"top";band=m.band||CATS[cat].band||"off";vivid=m.vivid!==false;$("vividBtn").setAttribute("aria-pressed",vivid);bigC=m.bigC||"#FFE14D";tc=m.tc||"auto";ec=m.ec||"auto";baBg=m.bg||m.baBg||baBg;if(m.baTop!=null)$("baTop").value=m.baTop;if(m.baSub!=null)$("baSub").value=m.baSub;syncChips();return true}catch(e){return false}}
+  $("label").value=m.label??CATS[cat].label;preset=m.preset||"auto";mf=m.mf||"auto";sizeMode=m.sizeMode||"top";hookStyle=m.hookStyle||"badge";hookPos=m.hookPos||"mr";hookCol=m.hookCol||"#FFE14D";band=m.band||CATS[cat].band||"off";vivid=m.vivid!==false;$("vividBtn").setAttribute("aria-pressed",vivid);bigC=m.bigC||"#FFE14D";tc=m.tc||"auto";ec=m.ec||"auto";baBg=m.bg||m.baBg||baBg;if(m.baTop!=null)$("baTop").value=m.baTop;if(m.baSub!=null)$("baSub").value=m.baSub;syncChips();return true}catch(e){return false}}
 function draw(skipVars){
   const c=CATS[cat],p=effPreset(c,preset);
   $("fileBox2").hidden=p!=="E";$("bgBox").hidden=p!=="E";$("baBox").hidden=p!=="E";$("baBox").style.display=p==="E"?"grid":"none";
@@ -472,10 +513,13 @@ $("photo").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;
   img.onload=()=>{photoRaw=img;regrade();draw()};img.src=URL.createObjectURL(f)});
 $("photo2").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const img=new Image();
   img.onload=()=>{photo2Raw=img;regrade();$("fileTxt2").textContent="AFTER 사진 바꾸기";draw()};img.src=URL.createObjectURL(f)});
-["text","em","label","posY","baTop","baSub"].forEach(id=>$(id).addEventListener("input",draw));
+["text","em","hook","label","posY","baTop","baSub"].forEach(id=>$(id).addEventListener("input",draw));
 try{const w=JSON.parse(localStorage.getItem("thumbWm")||"{}");if(w.t)$("wmText").value=w.t;if(w.pos)wmPos=w.pos;if(w.op)$("wmOp").value=w.op;if(w.sz)$("wmSize").value=w.sz;
   if(w.logo){const im=new Image();im.onload=()=>{logo=im;$("logoTxt").textContent="로고 바꾸기";draw()};im.src=w.logo}}catch(e){}
 chips($("bgs"),BGS.map(([k,t])=>[k,`<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${k};border:1px solid #0003;vertical-align:-3px;margin-right:6px"></span>${t}`]),baBg,k=>{baBg=k;draw()});
+chips($("hookStyles"),HOOK_STYLES,hookStyle,k=>{hookStyle=k;draw()});
+chips($("hookPos"),HOOK_POS,hookPos,k=>{hookPos=k;draw()});
+chips($("hookCols"),HOOK_COLS.map(([k,t])=>[k,`<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${k==="cat"?"conic-gradient(#1F5FBF,#E8712C,#C8402F,#1E6B4E,#B8476A,#1F5FBF)":k};border:1px solid #0003;vertical-align:-3px;margin-right:6px"></span>${t}`]),hookCol,k=>{hookCol=k;draw()});
 chips($("bands"),[["off","없음"],["#FFE14D","노랑"],["cat","카테고리색"],["#FFFFFF","흰색"]],band,k=>{band=k;draw()});
 $("canonBtn").addEventListener("click",()=>{canon=!canon;$("canonBtn").setAttribute("aria-pressed",canon);regrade();draw()});
 let ct=0;$("canonAmt").addEventListener("input",()=>{canonAmt=+$("canonAmt").value;clearTimeout(ct);ct=setTimeout(()=>{regrade();draw()},120)});

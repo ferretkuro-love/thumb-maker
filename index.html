@@ -94,8 +94,8 @@ details#more summary{min-height:52px;display:flex;align-items:center;gap:8px;fon
       <div class="chips" id="bands" style="margin-bottom:10px"></div>
       <span class="lab">사진 보정 <span class="small">(AI 생성 없음 · 색과 밝기만)</span></span>
       <div class="chips" style="margin-bottom:8px"><button type="button" class="chip" id="canonBtn" aria-pressed="true">캐논 느낌</button><button type="button" class="chip" id="vividBtn" aria-pressed="true">선명하게</button></div>
-      <label class="lab" for="canonAmt">캐논 느낌 강도</label>
-      <div class="row" style="margin-bottom:10px"><input type="range" id="canonAmt" min="0" max="100" value="100"></div>
+      <label class="lab" for="canonAmt">캐논 느낌 강도 <span class="small">(100 = 맥미니 앱과 같음, 썸네일 기본 170)</span></label>
+      <div class="row" style="margin-bottom:10px"><input type="range" id="canonAmt" min="0" max="200" value="170"></div>
       <label class="lab" for="em" style="margin-top:6px">강조할 단어 <span class="small">(B·C·E 프리셋에 적용)</span></label>
       <input type="text" id="em" placeholder="예: 빌려봤다" autocomplete="off">
     </div>
@@ -170,7 +170,7 @@ const BOLD='"Noto Sans KR"',CUTE='"Jua"';
 const $=id=>document.getElementById(id);
 const cv=$("cv"),mainCtx=cv.getContext("2d");let ctx=mainCtx;
 const off=document.createElement("canvas");off.width=off.height=1080;const offCtx=off.getContext("2d");
-let photo=null,photo2=null,photoRaw=null,photo2Raw=null,cat="여행",preset="auto",canon=true,canonAmt=100;
+let photo=null,photo2=null,photoRaw=null,photo2Raw=null,cat="여행",preset="auto",canon=true,canonAmt=170;
 /* 캐논 느낌 색감: blog-thumbnail-studio/studio/color.py (canon-vivid-v1)를 그대로 옮김.
    생성·마스크·공간 편집 없이 픽셀마다 같은 규칙(3D LUT)으로 색만 바꾼다. */
 const CANON=(()=>{
@@ -191,14 +191,18 @@ const CANON=(()=>{
     let gains=[1,1,1];if(whites.length>=Math.max(12,n*.008)){const w=[0,1,2].map(ch=>median(whites.map(p=>p[ch]))),neutral=Math.cbrt(w[0]*w[1]*w[2]);
       gains=w.map(cv=>Math.max(.88,Math.min(1.16,(neutral/Math.max(.01,cv))**1.5)))}
     return{gains,gamma}}
-  function lut({gains,gamma},amount){const N=33,L=new Float32Array(N*N*N*3);
+  function lut({gains:g0,gamma},amount){const N=33,L=new Float32Array(N*N*N*3);
+    // 100 초과분(extra)은 화이트밸런스를 키우지 않고 캐논 특유의 명암·채도·따뜻함만 더한다 (썸네일용).
+    const extra=Math.max(0,amount-1),base=Math.min(1,amount),gains=g0;
     for(let bi=0;bi<N;bi++)for(let gi=0;gi<N;gi++)for(let ri=0;ri<N;ri++){const o=[ri/(N-1),gi/(N-1),bi/(N-1)];
       let rgb=o.map((cv,i)=>cv*gains[i]);let[h,s,v]=rgb2hsv(...rgb);const deg=h*360;
       const green=Math.max(0,1-Math.abs(deg-125)/55),blue=Math.max(0,1-Math.abs(deg-220)/45),warm=Math.max(0,1-Math.abs(deg-35)/35);
-      h=((h-warm/360)%1+1)%1;s=Math.min(1,s*(1+.14*(1-.6*s)+.07*green+.04*blue+.03*warm));rgb=hsv2rgb(h,s,v);
-      const before=luma(...rgb),after=curve(Math.min(1,before)**gamma),chroma=rgb.map(cv=>(cv-before)*after/Math.max(.001,before));
+      h=((h-warm/360*(1+extra))%1+1)%1;s=Math.min(1,s*(1+.14*(1-.6*s)+.07*green+.04*blue+.03*warm)*(1+extra*(.22*(1-.5*s)+.08*warm)));rgb=hsv2rgb(h,s,v);
+      if(extra){rgb=[rgb[0]*(1+.025*extra),rgb[1]*(1+.008*extra),rgb[2]*(1-.03*extra)]} // 살짝 따뜻하게
+      const before=luma(...rgb);let after=curve(Math.min(1,before)**gamma);after=Math.max(0,Math.min(1,after+extra*.9*(after-Math.min(1,before)**gamma)));
+      const chroma=rgb.map(cv=>(cv-before)*after/Math.max(.001,before));
       let sc=1;for(const cv of chroma)if(cv)sc=Math.min(sc,cv>0?(1-after)/cv:-after/cv);
-      const j=((bi*N+gi)*N+ri)*3;for(let c=0;c<3;c++){const g=after+chroma[c]*sc;L[j+c]=Math.max(0,Math.min(1,o[c]+(g-o[c])*amount))}}
+      const j=((bi*N+gi)*N+ri)*3;for(let c=0;c<3;c++){const g=after+chroma[c]*sc;L[j+c]=Math.max(0,Math.min(1,o[c]+(g-o[c])*base))}}
     return L}
   function apply(img,strength){const st=settings(img),T=lut(st,strength/100),N=33,M=N-1;
     const c=document.createElement("canvas"),k=Math.min(1,1600/Math.max(img.width,img.height));c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);

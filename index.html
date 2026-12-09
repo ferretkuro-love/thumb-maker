@@ -92,7 +92,10 @@ details#more summary{min-height:52px;display:flex;align-items:center;gap:8px;fon
       <div class="chips" id="bigs" style="margin-bottom:10px"></div>
       <span class="lab">큰 줄 색 띠 <span class="small">(목록에서 눈에 확 띄게, A 프리셋)</span></span>
       <div class="chips" id="bands" style="margin-bottom:10px"></div>
-      <div class="chips" style="margin-bottom:10px"><button type="button" class="chip" id="vividBtn" aria-pressed="true">사진 선명하게</button></div>
+      <span class="lab">사진 보정 <span class="small">(AI 생성 없음 · 색과 밝기만)</span></span>
+      <div class="chips" style="margin-bottom:8px"><button type="button" class="chip" id="canonBtn" aria-pressed="true">캐논 느낌</button><button type="button" class="chip" id="vividBtn" aria-pressed="true">선명하게</button></div>
+      <label class="lab" for="canonAmt">캐논 느낌 강도</label>
+      <div class="row" style="margin-bottom:10px"><input type="range" id="canonAmt" min="0" max="100" value="100"></div>
       <label class="lab" for="em" style="margin-top:6px">강조할 단어 <span class="small">(B·C·E 프리셋에 적용)</span></label>
       <input type="text" id="em" placeholder="예: 빌려봤다" autocomplete="off">
     </div>
@@ -167,7 +170,46 @@ const BOLD='"Noto Sans KR"',CUTE='"Jua"';
 const $=id=>document.getElementById(id);
 const cv=$("cv"),mainCtx=cv.getContext("2d");let ctx=mainCtx;
 const off=document.createElement("canvas");off.width=off.height=1080;const offCtx=off.getContext("2d");
-let photo=null,photo2=null,cat="여행",preset="auto";
+let photo=null,photo2=null,photoRaw=null,photo2Raw=null,cat="여행",preset="auto",canon=true,canonAmt=100;
+/* 캐논 느낌 색감: blog-thumbnail-studio/studio/color.py (canon-vivid-v1)를 그대로 옮김.
+   생성·마스크·공간 편집 없이 픽셀마다 같은 규칙(3D LUT)으로 색만 바꾼다. */
+const CANON=(()=>{
+  const luma=(r,g,b)=>.2126*r+.7152*g+.0722*b;
+  const PTS=[[0,0],[.06,.045],[.18,.17],[.4,.45],[.65,.74],[.85,.91],[1,1]];
+  const curve=y=>{for(let i=0;i<PTS.length-1;i++){const[a,b]=PTS[i],[c,d]=PTS[i+1];if(y<=c)return b+(d-b)*(y-a)/(c-a)}return 1};
+  const rgb2hsv=(r,g,b)=>{const mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx;if(mn===mx)return[0,0,v];const s=(mx-mn)/mx,rc=(mx-r)/(mx-mn),gc=(mx-g)/(mx-mn),bc=(mx-b)/(mx-mn);
+    let h=r===mx?bc-gc:g===mx?2+rc-bc:4+gc-rc;h=((h/6)%1+1)%1;return[h,s,v]};
+  const hsv2rgb=(h,s,v)=>{if(s===0)return[v,v,v];const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-s*f),t=v*(1-s*(1-f));
+    switch(((i%6)+6)%6){case 0:return[v,t,p];case 1:return[q,v,p];case 2:return[p,v,t];case 3:return[p,q,v];case 4:return[t,p,v];default:return[v,p,q]}};
+  const median=a=>{a=a.slice().sort((x,y)=>x-y);const n=a.length;return n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2};
+  function settings(img){const c=document.createElement("canvas"),k=Math.min(1,160/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));
+    const x=c.getContext("2d");x.drawImage(img,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data,px=[];
+    for(let i=0;i<d.length;i+=4)px.push([d[i]/255,d[i+1]/255,d[i+2]/255]);
+    const lv=px.map(p=>luma(...p)).sort((a,b)=>a-b),n=lv.length,high=lv[Math.floor((n-1)*.95)];
+    const gamma=high<.78?Math.max(.66,Math.min(1,Math.log(.78)/Math.log(Math.max(.02,Math.min(.98,high))))):1;
+    const floor=Math.max(.6,lv[Math.floor((n-1)*.75)]),whites=px.filter(p=>{const L=luma(...p),mx=Math.max(...p);return floor<=L&&L<.985&&(mx-Math.min(...p))/Math.max(.001,mx)<=.24});
+    let gains=[1,1,1];if(whites.length>=Math.max(12,n*.008)){const w=[0,1,2].map(ch=>median(whites.map(p=>p[ch]))),neutral=Math.cbrt(w[0]*w[1]*w[2]);
+      gains=w.map(cv=>Math.max(.88,Math.min(1.16,(neutral/Math.max(.01,cv))**1.5)))}
+    return{gains,gamma}}
+  function lut({gains,gamma},amount){const N=33,L=new Float32Array(N*N*N*3);
+    for(let bi=0;bi<N;bi++)for(let gi=0;gi<N;gi++)for(let ri=0;ri<N;ri++){const o=[ri/(N-1),gi/(N-1),bi/(N-1)];
+      let rgb=o.map((cv,i)=>cv*gains[i]);let[h,s,v]=rgb2hsv(...rgb);const deg=h*360;
+      const green=Math.max(0,1-Math.abs(deg-125)/55),blue=Math.max(0,1-Math.abs(deg-220)/45),warm=Math.max(0,1-Math.abs(deg-35)/35);
+      h=((h-warm/360)%1+1)%1;s=Math.min(1,s*(1+.14*(1-.6*s)+.07*green+.04*blue+.03*warm));rgb=hsv2rgb(h,s,v);
+      const before=luma(...rgb),after=curve(Math.min(1,before)**gamma),chroma=rgb.map(cv=>(cv-before)*after/Math.max(.001,before));
+      let sc=1;for(const cv of chroma)if(cv)sc=Math.min(sc,cv>0?(1-after)/cv:-after/cv);
+      const j=((bi*N+gi)*N+ri)*3;for(let c=0;c<3;c++){const g=after+chroma[c]*sc;L[j+c]=Math.max(0,Math.min(1,o[c]+(g-o[c])*amount))}}
+    return L}
+  function apply(img,strength){const st=settings(img),T=lut(st,strength/100),N=33,M=N-1;
+    const c=document.createElement("canvas"),k=Math.min(1,1600/Math.max(img.width,img.height));c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    const x=c.getContext("2d");x.drawImage(img,0,0,c.width,c.height);const id=x.getImageData(0,0,c.width,c.height),a=id.data;
+    for(let i=0;i<a.length;i+=4){const fr=a[i]/255*M,fg=a[i+1]/255*M,fb=a[i+2]/255*M,r0=Math.min(M-1,fr|0),g0=Math.min(M-1,fg|0),b0=Math.min(M-1,fb|0),dr=fr-r0,dg=fg-g0,db=fb-b0;
+      for(let ch=0;ch<3;ch++){const at=(r,g,b)=>T[((b*N+g)*N+r)*3+ch];
+        const c00=at(r0,g0,b0)*(1-dr)+at(r0+1,g0,b0)*dr,c10=at(r0,g0+1,b0)*(1-dr)+at(r0+1,g0+1,b0)*dr,c01=at(r0,g0,b0+1)*(1-dr)+at(r0+1,g0,b0+1)*dr,c11=at(r0,g0+1,b0+1)*(1-dr)+at(r0+1,g0+1,b0+1)*dr;
+        a[i+ch]=((c00*(1-dg)+c10*dg)*(1-db)+(c01*(1-dg)+c11*dg)*db)*255+.5}}
+    x.putImageData(id,0,0);return c}
+  return{apply,settings}})();
+function regrade(){photo=photoRaw&&canon&&canonAmt>0?CANON.apply(photoRaw,canonAmt):photoRaw;photo2=photo2Raw&&canon&&canonAmt>0?CANON.apply(photo2Raw,canonAmt):photo2Raw}
 try{const s=JSON.parse(localStorage.getItem("thumb")||"{}");if(CATS[s.cat])cat=s.cat;if(s.text)$("text").value=s.text.replace(/\|/g,"\n");if(s.em)$("em").value=s.em}catch(e){}
 $("label").value=CATS[cat].label;
 
@@ -217,11 +259,9 @@ function text(ls,x,y,size,{color="#fff",hl=null,bottom=false,family=MF(),weight=
     cy+=lhs[li]-fs*(pill?1.1:.92)}
 }
 function lumHex(h){h=(h||"").replace("#","");if(h.length===3)h=h.replace(/./g,"$&$&");return h.length<6?765:parseInt(h.slice(0,2),16)+parseInt(h.slice(2,4),16)+parseInt(h.slice(4,6),16)}
-function sharpen(x,y,w,h){ // 원본은 그대로 두고 대비·채도만 살짝 (보정 앱 수준)
+function sharpen(x,y,w,h){ // 선명도만 살짝 (색감은 캐논 느낌이 담당)
   if(!vivid)return;x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Math.round(h);
-  const d=ctx.getImageData(x,y,w,h),a=d.data,C=1.12,Sat=1.28;
-  for(let i=0;i<a.length;i+=4){let r=(a[i]-128)*C+128,g=(a[i+1]-128)*C+128,b=(a[i+2]-128)*C+128;const L=.299*r+.587*g+.114*b;
-    a[i]=L+(r-L)*Sat;a[i+1]=L+(g-L)*Sat;a[i+2]=L+(b-L)*Sat}
+  const d=ctx.getImageData(x,y,w,h),a=d.data;
   // 선명도: 가벼운 언샤프 (주변 4픽셀 평균과의 차이를 35%만 더함)
   const o=new Uint8ClampedArray(a),W=w*4,K=.35;
   for(let yy=1;yy<h-1;yy++)for(let xx=1;xx<w-1;xx++){const i=yy*W+xx*4;
@@ -423,14 +463,16 @@ function draw(skipVars){
 }
 
 $("photo").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const img=new Image();
-  img.onload=()=>{photo=img;draw()};img.src=URL.createObjectURL(f)});
+  img.onload=()=>{photoRaw=img;regrade();draw()};img.src=URL.createObjectURL(f)});
 $("photo2").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const img=new Image();
-  img.onload=()=>{photo2=img;$("fileTxt2").textContent="AFTER 사진 바꾸기";draw()};img.src=URL.createObjectURL(f)});
+  img.onload=()=>{photo2Raw=img;regrade();$("fileTxt2").textContent="AFTER 사진 바꾸기";draw()};img.src=URL.createObjectURL(f)});
 ["text","em","label","posY","baTop","baSub"].forEach(id=>$(id).addEventListener("input",draw));
 try{const w=JSON.parse(localStorage.getItem("thumbWm")||"{}");if(w.t)$("wmText").value=w.t;if(w.pos)wmPos=w.pos;if(w.op)$("wmOp").value=w.op;if(w.sz)$("wmSize").value=w.sz;
   if(w.logo){const im=new Image();im.onload=()=>{logo=im;$("logoTxt").textContent="로고 바꾸기";draw()};im.src=w.logo}}catch(e){}
 chips($("bgs"),BGS.map(([k,t])=>[k,`<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${k};border:1px solid #0003;vertical-align:-3px;margin-right:6px"></span>${t}`]),baBg,k=>{baBg=k;draw()});
 chips($("bands"),[["off","없음"],["#FFE14D","노랑"],["cat","카테고리색"],["#FFFFFF","흰색"]],band,k=>{band=k;draw()});
+$("canonBtn").addEventListener("click",()=>{canon=!canon;$("canonBtn").setAttribute("aria-pressed",canon);regrade();draw()});
+let ct=0;$("canonAmt").addEventListener("input",()=>{canonAmt=+$("canonAmt").value;clearTimeout(ct);ct=setTimeout(()=>{regrade();draw()},120)});
 $("vividBtn").addEventListener("click",()=>{vivid=!vivid;$("vividBtn").setAttribute("aria-pressed",vivid);draw()});
 chips($("bigs"),[["#FFE14D","노랑"],["cat","카테고리색"],["#C09463","카라멜"],["#FDCACB","핑크"],["#A5DED2","민트"],["pill","크림 라벨"],["same","그대로"]].map(([k,t])=>[k,`<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${k==="cat"?"conic-gradient(#1F5FBF,#E8712C,#C8402F,#1E6B4E,#B8476A,#1F5FBF)":k==="same"?"#fff":k==="pill"?"linear-gradient(90deg,#FFF6E5 50%,#4B3832 50%)":k};border:1px solid #0003;vertical-align:-3px;margin-right:6px"></span>${t}`]),bigC,k=>{bigC=k;draw()});
 chips($("sizes"),[["top","윗줄 작게"],["same","같게"],["bottom","아랫줄 작게"]],sizeMode,k=>{sizeMode=k;draw()});

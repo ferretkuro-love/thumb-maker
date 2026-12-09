@@ -156,8 +156,8 @@ const S=1080,M=80;
 const CATS={
   "기자단":{p:"B",label:"영등포 기자단",bg:"#1F5FBF",fg:"#FFFFFF"},
   "여행":{p:"A",label:"여행",bg:"#E8712C",fg:"#FFFFFF"},
-  "리뷰":{p:"A",label:"리뷰",bg:"#F2B705",fg:"#111111"},
-  "맛집":{p:"A",label:"맛집",bg:"#C8402F",fg:"#FFFFFF"},
+  "리뷰":{p:"B",label:"리뷰",bg:"#F2B705",fg:"#111111"},
+  "맛집":{p:"A",label:"맛집",bg:"#C8402F",fg:"#FFFFFF",band:"cat"},
   "경제":{p:"C",label:"경제",bg:"#1E6B4E",fg:"#FFFFFF"},
   "뷰티":{p:"E",label:"OO헤어 OO점",bg:"#B8476A",fg:"#FFFFFF"},
   "일상":{p:"A",label:"",bg:"#1E6B4E",fg:"#FFFFFF",big:"#A5DED2"}
@@ -173,7 +173,7 @@ $("label").value=CATS[cat].label;
 
 const chips=(el,items,cur,on)=>{el.innerHTML=items.map(([k,t])=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${k===cur}">${t}</button>`).join("");
   el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;on(b.dataset.k);el.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c===b))}};
-chips($("cats"),Object.keys(CATS).map(k=>[k,k]),cat,k=>{cat=k;if(!recall()){$("label").value=CATS[k].label;preset="auto";tc="auto";ec="auto";bigC=CATS[k].big||"#FFE14D";sizeMode="top";syncChips()}
+chips($("cats"),Object.keys(CATS).map(k=>[k,k]),cat,k=>{cat=k;if(!recall()){$("label").value=CATS[k].label;preset="auto";tc="auto";ec="auto";bigC=CATS[k].big||"#FFE14D";band=CATS[k].band||"off";sizeMode="top";syncChips()}
   if(k==="뷰티"&&/OO/.test($("label").value))$("more").open=true;draw()});
 chips($("presets"),PRESETS,preset,k=>{preset=k;draw()});
 
@@ -212,7 +212,7 @@ function text(ls,x,y,size,{color="#fff",hl=null,bottom=false,family=MF(),weight=
       const lum=h=>{h=(h||"").replace("#","");if(h.length===3)h=h.replace(/./g,"$&$&");return h.length<6?765:parseInt(h.slice(0,2),16)+parseInt(h.slice(2,4),16)+parseInt(h.slice(4,6),16)};
       if(bigC!=="pill"&&lum(bc)>450&&lum(color)<300)bc=CATS[cat].bg; // 밝은 배경에선 카테고리색
       const fc=plateInk||(em&&hl&&hl!=="marker"?hl:(isSmall?bc:color)),light=!plateInk&&(/^#f/i.test(fc)||fc==="#fff");
-      ctx.save();if(shadow||light){ctx.shadowColor="rgba(0,0,0,.55)";ctx.shadowBlur=16;ctx.shadowOffsetY=3}
+      ctx.save();if(shadow||light){ctx.shadowColor="rgba(0,0,0,.7)";ctx.shadowBlur=10;ctx.shadowOffsetY=3}
       ctx.fillStyle=fc;ctx.fillText(seg,cx,cy);ctx.restore();cx+=w}
     cy+=lhs[li]-fs*(pill?1.1:.92)}
 }
@@ -222,6 +222,10 @@ function sharpen(x,y,w,h){ // 원본은 그대로 두고 대비·채도만 살�
   const d=ctx.getImageData(x,y,w,h),a=d.data,C=1.12,Sat=1.28;
   for(let i=0;i<a.length;i+=4){let r=(a[i]-128)*C+128,g=(a[i+1]-128)*C+128,b=(a[i+2]-128)*C+128;const L=.299*r+.587*g+.114*b;
     a[i]=L+(r-L)*Sat;a[i+1]=L+(g-L)*Sat;a[i+2]=L+(b-L)*Sat}
+  // 선명도: 가벼운 언샤프 (주변 4픽셀 평균과의 차이를 35%만 더함)
+  const o=new Uint8ClampedArray(a),W=w*4,K=.35;
+  for(let yy=1;yy<h-1;yy++)for(let xx=1;xx<w-1;xx++){const i=yy*W+xx*4;
+    for(let c=0;c<3;c++){const v=o[i+c];a[i+c]=v+K*(4*v-o[i+c-4]-o[i+c+4]-o[i+c-W]-o[i+c+W])}}
   ctx.putImageData(d,x,y)}
 function cover(img,x,y,w,h){const py=+$("posY").value/100,r=Math.max(w/img.width,h/img.height),sw=w/r,sh=h/r;
   ctx.drawImage(img,(img.width-sw)/2,(img.height-sh)*py,sw,sh,x,y,w,h);sharpen(x,y,w,h)}
@@ -369,7 +373,8 @@ function render(o){
     const pl=band==="off"?null:resolve(band,"#FFE14D");
     text(ec==="auto"?ls.map(l=>l.map(s=>[s[0],false])):ls,M+(pl?12:0),S-M,fit(ls,128,BOLD),{bottom:true,color:autoInk("#fff"),hl:resolve(ec,null),plate:pl})}
   if(p==="B"){ctx.fillStyle=c.bg;ctx.fillRect(0,0,S,S);const top=Math.round(S*.65);photo?cover(photo,0,0,S,top):holder(0,0,S,top);badge(c);
-    const sz=fit(ls,ls.length>1?88:112,BOLD),bh=scales(ls).reduce((a,v)=>a+sz*v*1.12,0);text(ls,M,top+(S-top-bh)/2,sz,{color:resolve(tc,"#fff"),hl:resolve(ec,"marker")})}
+    const sz=fit(ls,ls.length>1?88:112,BOLD),bh=scales(ls).reduce((a,v)=>a+sz*v*1.12,0);const lightBlock=lumHex(c.bg)>400,BC0=bigC;if(lightBlock&&bigC!=="pill")bigC="same"; // 노란 블록 위엔 진한 글씨, 작은 줄도 같은 색
+    text(ls,M,top+(S-top-bh)/2,sz,{color:resolve(tc,lightBlock?c.fg:"#fff"),hl:resolve(ec,"marker")});bigC=BC0}
   if(p==="C"){ctx.fillStyle="#F5F3EE";ctx.fillRect(0,0,S,S);badge(c);text(ls,M,290,fit(ls,156,BOLD),{color:resolve(tc,"#111"),hl:resolve(ec,c.bg)});
     if(photo){ctx.save();ctx.beginPath();ctx.roundRect(S-M-300,S-M-300,300,300,24);ctx.clip();cover(photo,S-M-300,S-M-300,300,300);ctx.restore()}}
   if(p==="D"){photo?cover(photo,0,0,S,S):holder(0,0,S,S);const w=(plain(ls).pop()||"").trim();
@@ -401,7 +406,7 @@ function drawVariants(){clearTimeout(vtimer);vtimer=setTimeout(()=>{
 function syncChips(){[["bands",band],["bigs",bigC],["sizes",sizeMode],["fonts",mf],["presets",preset],["tcs",tc],["ecs",ec],["bgs",baBg],["cats",cat]].forEach(([id,v])=>$(id).querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c.dataset.k===v)))}
 function memo(){try{const all=JSON.parse(localStorage.getItem("thumbCat")||"{}");all[cat]={label:$("label").value,sizeMode,bigC,band,vivid,mf,preset,tc,ec,baBg,baTop:$("baTop").value,baSub:$("baSub").value};localStorage.setItem("thumbCat",JSON.stringify(all))}catch(e){}}
 function recall(){try{const m=(JSON.parse(localStorage.getItem("thumbCat")||"{}"))[cat];if(!m)return false;
-  $("label").value=m.label??CATS[cat].label;preset=m.preset||"auto";mf=m.mf||"auto";sizeMode=m.sizeMode||"top";band=m.band||"off";vivid=m.vivid!==false;$("vividBtn").setAttribute("aria-pressed",vivid);bigC=m.bigC||"#FFE14D";tc=m.tc||"auto";ec=m.ec||"auto";baBg=m.bg||m.baBg||baBg;if(m.baTop!=null)$("baTop").value=m.baTop;if(m.baSub!=null)$("baSub").value=m.baSub;syncChips();return true}catch(e){return false}}
+  $("label").value=m.label??CATS[cat].label;preset=m.preset||"auto";mf=m.mf||"auto";sizeMode=m.sizeMode||"top";band=m.band||CATS[cat].band||"off";vivid=m.vivid!==false;$("vividBtn").setAttribute("aria-pressed",vivid);bigC=m.bigC||"#FFE14D";tc=m.tc||"auto";ec=m.ec||"auto";baBg=m.bg||m.baBg||baBg;if(m.baTop!=null)$("baTop").value=m.baTop;if(m.baSub!=null)$("baSub").value=m.baSub;syncChips();return true}catch(e){return false}}
 function draw(skipVars){
   const c=CATS[cat],p=effPreset(c,preset);
   $("fileBox2").hidden=p!=="E";$("bgBox").hidden=p!=="E";$("baBox").hidden=p!=="E";$("baBox").style.display=p==="E"?"grid":"none";

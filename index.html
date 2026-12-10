@@ -271,7 +271,7 @@ function text(ls,x,y,size,{color="#fff",hl=null,bottom=false,family=MF(),weight=
       ctx.fillStyle="#FFF6E5";ctx.beginPath();ctx.roundRect(x,cy-fs*1.0,tw+px*2,fs*1.32,fs*.66);ctx.fill();ctx.restore();cx=x+px}
     for(const [seg,em] of l){const w=ctx.measureText(seg).width;
       if(em&&hl==="marker"){ctx.fillStyle="rgba(255,225,77,.85)";ctx.fillRect(cx-4,cy-fs*.3,w+8,fs*.38)}
-      const isSmall=k.length>1&&k[li]<1;let bc=bigC==="pill"?"#4B3832":bigC==="same"?color:resolve(T_ON()&&bigC==="#FFE14D"?TORI.pink:bigC,color);
+      const isSmall=k.length>1&&k[li]<1;let bc=bigC==="pill"?"#4B3832":bigC==="same"?color:resolve(T_ON()&&(bigC==="#FFE14D"||bigC==="#A5DED2")?TORI.pink:bigC,color);
       const lum=h=>{h=(h||"").replace("#","");if(h.length===3)h=h.replace(/./g,"$&$&");return h.length<6?765:parseInt(h.slice(0,2),16)+parseInt(h.slice(2,4),16)+parseInt(h.slice(4,6),16)};
       if(bigC!=="pill"&&lum(bc)>450&&lum(color)<300)bc=CATS[cat].bg; // 밝은 배경에선 카테고리색
       const fc=plateInk||(em&&hl&&hl!=="marker"?hl:(isSmall?bc:color)),light=!plateInk&&(/^#f/i.test(fc)||fc==="#fff");

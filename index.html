@@ -484,8 +484,8 @@ function hook(p){ // 후킹 문구: 썸네일 중간에 짧은 한 줄을 스티
       setF();textAt(M-16+w/2,y0+h/2,col==="#111111"?"#FFE14D":col)}
   ctx.restore();try{ctx.letterSpacing="0px"}catch(e){}}
 function render(o){
-  const c=T_ON()?{...CATS[cat],bg:TORI.brown,fg:TORI.cream}:CATS[cat],p=o.p,ls=parse($("text").value);
-  const T=tc,E=ec,BG=baBg,BC=bigC,BD=band;tc=o.tc??tc;ec=o.ec??ec;baBg=o.bg??baBg;bigC=o.big??bigC;band=o.band??band;
+  const c=T_ON()?{...CATS[cat],bg:TORI.brown,fg:TORI.cream}:theme==="yw"?{...CATS[cat],bg:"#FFE14D",fg:"#111111"}:CATS[cat],p=o.p,ls=parse($("text").value);
+  const T=tc,E=ec,BG=baBg,BC=bigC,BD=band;tc=o.tc??tc;ec=o.ec??ec;baBg=o.bg??baBg;bigC=o.big??bigC;band=o.band??band;if(theme==="yw"&&o.yw){band="off";bigC="#FFE14D";tc="#FFFFFF"}
   ctx.clearRect(0,0,S,S);
   if(p==="A"){photo?cover(photo,0,0,S,S):holder(0,0,S,S);grad(500,band==="off"?.66:.5);badge(c);
     const pl=band==="off"?null:resolve(band,"#FFE14D");
@@ -530,10 +530,11 @@ function memo(){try{const all=JSON.parse(localStorage.getItem("thumbCat")||"{}")
 function recall(){try{const m=(JSON.parse(localStorage.getItem("thumbCat")||"{}"))[cat];if(!m)return false;
   $("label").value=m.label??CATS[cat].label;preset=m.preset||"auto";mf=m.mf||"auto";sizeMode=m.sizeMode||"top";hookStyle=m.hookStyle||"diecut";hookFont=m.hookFont||"auto";hookPos=m.hookPos||"mr";hookCol=m.hookCol||"#FFE14D";band=m.band||CATS[cat].band||"off";vivid=m.vivid!==false;$("vividBtn").setAttribute("aria-pressed",vivid);bigC=m.bigC||"#FFE14D";tc=m.tc||"auto";ec=m.ec||"auto";baBg=m.bg||m.baBg||baBg;if(m.baTop!=null)$("baTop").value=m.baTop;if(m.baSub!=null)$("baSub").value=m.baSub;syncChips();return true}catch(e){return false}}
 function draw(skipVars){
-  const c=CATS[cat],p=effPreset(c,preset);
+  const c=CATS[cat];let p=effPreset(c,preset);
+  if(preset==="auto"&&p!=="E"&&theme!=="off")p=theme==="tori"?"B":"A"; // 테마 = 모든 카테고리 같은 배치
   $("fileBox2").hidden=p!=="E";$("bgBox").hidden=p!=="E";$("baBox").hidden=p!=="E";$("baBox").style.display=p==="E"?"grid":"none";
   $("labLabel").textContent=p==="E"?"하단 문구 (매장명 등)":"라벨 문구";$("fileTxt").textContent=p==="E"?(photo?"BEFORE 사진 바꾸기":"BEFORE 사진 고르기"):(photo?"사진 바꾸기":"사진 고르기");
-  render({p});
+  render({p,yw:preset==="auto"});
   if(!skipVars)drawVariants();
   memo();
   const n=$("text").value.replace(/[\[\]|\n\r]/g,"").length,cn=$("count");cn.textContent=`${n}자 · 12자 이내 권장`;cn.classList.toggle("over",n>14);
@@ -549,7 +550,7 @@ $("photo2").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return
 try{const w=JSON.parse(localStorage.getItem("thumbWm")||"{}");if(w.t)$("wmText").value=w.t;if(w.pos)wmPos=w.pos;if(w.op)$("wmOp").value=w.op;if(w.sz)$("wmSize").value=w.sz;
   if(w.logo){const im=new Image();im.onload=()=>{logo=im;$("logoTxt").textContent="로고 바꾸기";draw()};im.src=w.logo}}catch(e){}
 chips($("bgs"),BGS.map(([k,t])=>[k,`<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${k};border:1px solid #0003;vertical-align:-3px;margin-right:6px"></span>${t}`]),baBg,k=>{baBg=k;draw()});
-chips($("themes"),[["tori","토리 대문 (갈색·크림·파스텔)"],["off","기본 (카테고리별 색)"]],theme,k=>{theme=k;try{localStorage.setItem("thumbTheme",k)}catch(e){}draw()});
+chips($("themes"),[["tori","토리 대문 (갈색·크림)"],["yw","노랑·흰색 (눈에 확)"],["off","기본 (카테고리별 색)"]],theme,k=>{theme=k;try{localStorage.setItem("thumbTheme",k)}catch(e){}draw()});
 chips($("hookStyles"),HOOK_STYLES,hookStyle,k=>{hookStyle=k;draw()});
 chips($("hookFonts"),HOOK_FONTS.map(([k,t])=>[k,`<span style="font-family:${k==="auto"?"'Noto Sans KR'":`'${k}'`}">${t}</span>`]),hookFont,k=>{hookFont=k;draw()});
 chips($("hookPos"),HOOK_POS,hookPos,k=>{hookPos=k;draw()});

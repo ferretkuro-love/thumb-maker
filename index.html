@@ -536,8 +536,12 @@ function render(o){
     ctx.save();ctx.shadowColor="rgba(0,0,0,.22)";ctx.shadowBlur=24;ctx.shadowOffsetY=-4;ctx.fillStyle=c.bg;ctx.fillRect(0,top,S,S-top);ctx.restore();
     const lightBlock=lumHex(c.bg)>400,BC0=bigC;if(lightBlock&&bigC!=="pill")bigC="same"; // 노란 블록 위엔 진한 글씨, 작은 줄도 같은 색
     text(ls,M,top+pad-sz*.04,sz,{color:resolve(tc,lightBlock?c.fg:"#fff"),hl:resolve(ec,"marker")});bigC=BC0}
-  if(p==="C"){ctx.fillStyle=T_ON()?TORI.cream:"#F5F3EE";ctx.fillRect(0,0,S,S);badge(c);text(ls,M,290,fit(ls,156,BOLD),{color:resolve(tc,T_ON()?TORI.brown:"#111"),hl:resolve(ec,c.bg)});
-    if(photo){ctx.save();ctx.beginPath();ctx.roundRect(S-M-300,S-M-300,300,300,24);ctx.clip();cover(photo,S-M-300,S-M-300,300,300);ctx.restore()}}
+  if(p==="C"){ctx.fillStyle=T_ON()?TORI.cream:"#F5F3EE";ctx.fillRect(0,0,S,S);badge(c);const BC1=bigC;if(T_ON())bigC=TORI.caramel;text(ls,M,photo?230:290,fit(ls,photo?112:156,BOLD),{color:resolve(tc,T_ON()?TORI.brown:"#111"),hl:resolve(ec,c.bg)});bigC=BC1;
+    if(photo){ // 포스터·기사 이미지: 잘리지 않게 통째로(contain) 크게, 얇은 테두리 액자
+      const bx=M,by=440,bw=S-2*M,bh=S-by-M,iw=photo.naturalWidth||photo.width,ih=photo.naturalHeight||photo.height,k=Math.min(bw/iw,bh/ih),w=iw*k,h=ih*k,x=bx+(bw-w)/2,y=by+(bh-h)/2;
+      ctx.save();ctx.shadowColor="rgba(0,0,0,.18)";ctx.shadowBlur=24;ctx.shadowOffsetY=6;ctx.beginPath();ctx.roundRect(x,y,w,h,20);ctx.fillStyle="#fff";ctx.fill();ctx.restore();
+      ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,20);ctx.clip();ctx.drawImage(photo,x,y,w,h);ctx.restore();
+      ctx.beginPath();ctx.roundRect(x,y,w,h,20);ctx.lineWidth=4;ctx.strokeStyle=T_ON()?"rgba(75,56,50,.35)":"rgba(0,0,0,.15)";ctx.stroke()}}
   if(p==="D"){photo?cover(photo,0,0,S,S):holder(0,0,S,S);const w=(plain(ls).pop()||"").trim();
     if(w){ctx.font=`400 96px ${CUTE}`;const tw=ctx.measureText(w).width;const ink=autoInk("#fff");text([[[w,false]]],S-M-tw,S-M,96,{bottom:true,family:CUTE,weight:400,shadow:ink==="#fff",color:ink})}}
   if(p==="L")caption(c,ls);

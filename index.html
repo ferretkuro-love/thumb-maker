@@ -181,7 +181,7 @@ const CATS={
   "뷰티":{p:"E",label:"OO헤어 OO점",bg:"#B8476A",fg:"#FFFFFF"},
   "일상":{p:"A",label:"",bg:"#1E6B4E",fg:"#FFFFFF",big:"#A5DED2"}
 };
-const PRESETS=[["auto","자동"],["A","A 포토"],["B","B 블록"],["C","C 타이포"],["D","D 사진만"],["E","E 비포애프터"],["F","F 스티커"],["G","G 폴라로이드"],["H","H 레트로"],["I","I 컬러스티커"],["J","J 테이프"],["K","K 말풍선"],["L","L 캡션 띠"]];
+const PRESETS=[["auto","자동"],["A","A 포토"],["B","B 블록"],["C","C 타이포"],["D","D 사진만"],["E","E 비포애프터"],["F","F 스티커"],["G","G 폴라로이드"],["H","H 레트로"],["I","I 컬러스티커"],["J","J 테이프"],["K","K 말풍선"],["L","L 캡션 띠"],["M","M 이름표"]];
 const BOLD='"Noto Sans KR"',CUTE='"Jua"';
 const $=id=>document.getElementById(id);
 const cv=$("cv"),mainCtx=cv.getContext("2d");let ctx=mainCtx;
@@ -456,6 +456,21 @@ function caption(c,ls){ // L 캡션 카드: 바탕 여백 + 위쪽만 둥근 사
   ctx.fillStyle=ink;ctx.fillText(title,S/2,tag?cy+150:cy+120);try{ctx.letterSpacing="0px"}catch(e){}
   if(capCol==="none"){ctx.fillStyle=line;ctx.fillRect(x+10,S-m-8,w-20,4)}
   ctx.textAlign="left";ctx.textBaseline="alphabetic"}
+function nameTag(c,ls){ // M 이름표: 얇은 흰 안쪽 테두리 + 아래 가운데 굵은 이름(외곽선) + 맨 아래 작은 태그 칸
+  const TM=T_ON()||theme==="cap",ol=TM?TORI.brown:"#1E1E1E",tagBg=TM?"rgba(255,246,229,.94)":"rgba(255,255,255,.92)",tagInk=TM?TORI.brown:"#222";
+  const pl=plain(ls),title=(pl.length>1?pl.slice(1).join(" "):pl[0]||"").trim(),tag=(pl.length>1?pl[0]:$("label").value).trim();
+  photo?cover(photo,0,0,S,S):holder(0,0,S,S);
+  const g=ctx.createLinearGradient(0,S*.55,0,S);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.35)");ctx.fillStyle=g;ctx.fillRect(0,S*.55,S,S*.45);
+  const ins=34;ctx.beginPath();ctx.roundRect(ins,ins,S-2*ins,S-2*ins,56);ctx.lineWidth=6;ctx.strokeStyle="rgba(255,255,255,.95)";ctx.stroke();
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  const tagH=tag?86:0,ty=S-ins-tagH/2-26;
+  if(tag){ctx.font=`700 50px ${BOLD}`;const tw=Math.min(ctx.measureText(tag).width+64,S-2*ins-60);
+    ctx.beginPath();ctx.roundRect(S/2-tw/2,ty-tagH/2,tw,tagH,18);ctx.fillStyle=tagBg;ctx.fill();ctx.fillStyle=tagInk;ctx.fillText(tag,S/2,ty+2,tw-40)}
+  const F="Jua";if(!document.fonts.check(`40px ${F}`)){document.fonts.load(`40px ${F}`).then(()=>draw(true)).catch(()=>{})}
+  let fs=150;ctx.font=`400 ${fs}px ${F}`;while(fs>70&&ctx.measureText(title).width>S-2*ins-100){fs-=4;ctx.font=`400 ${fs}px ${F}`}
+  const yy=(tag?ty-tagH/2-24:S-ins-40)-fs*.5;
+  ctx.lineJoin="round";ctx.lineWidth=Math.round(fs*.2);ctx.strokeStyle=ol;ctx.strokeText(title,S/2,yy);ctx.fillStyle="#fff";ctx.fillText(title,S/2,yy);
+  ctx.textAlign="left";ctx.textBaseline="alphabetic"}
 function hook(p){ // 후킹 문구: 썸네일 중간에 짧은 한 줄을 스티커·말풍선 등으로 얹는다 (목록 230px에서도 읽히게 1080 기준 56px 이상)
   const raw=$("hook").value.trim();if(!raw||p==="E")return;
   const lines=raw.split(/\n|\|/).map(t=>t.trim()).filter(Boolean).slice(0,2),c=CATS[cat];
@@ -526,6 +541,7 @@ function render(o){
   if(p==="D"){photo?cover(photo,0,0,S,S):holder(0,0,S,S);const w=(plain(ls).pop()||"").trim();
     if(w){ctx.font=`400 96px ${CUTE}`;const tw=ctx.measureText(w).width;const ink=autoInk("#fff");text([[[w,false]]],S-M-tw,S-M,96,{bottom:true,family:CUTE,weight:400,shadow:ink==="#fff",color:ink})}}
   if(p==="L")caption(c,ls);
+  if(p==="M")nameTag(c,ls);
   if(p==="E")beforeAfter(c,ls);
   if(p==="F")sticker(c,ls);if(p==="G")polaroid(c,ls);if(p==="H")retro(c,ls);if(p==="I")colorSticker(c,ls);if(p==="J")tape(c,ls);if(p==="K")bubble(c,ls);
   hook(p);

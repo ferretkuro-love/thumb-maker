@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카드뉴스 메이커</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 작업 도구. 조용하고 빠르게, 결과물(카드)이 주인공
+   IDEA: 블로그 대문 색(민트·크림·진갈색)을 쓴 작업대 위에 카드가 놓인 모습
+   PICTURE: 실제 1080px 캔버스로 그린 카드 미리보기
+   COLOUR and TYPE: 민트 #A5DED2, 진갈색 #4B3832, 크림 #FFF6E5 / Noto Sans KR
+   LAYOUT: 폰 한 줄 기준, 넓으면 카드 2열 */
+:root{color-scheme:light dark;--bg:light-dark(#FBF7EF,#1B1917);--panel:light-dark(#fff,#262320);--ink:light-dark(#4B3832,#F1E9DF);--soft:light-dark(#7d6a62,#b9aca2);--line:light-dark(#e9dfd2,#3a3530);--mint:#A5DED2;--mintd:light-dark(#2f7d6c,#A5DED2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+h1{font-size:26px;line-height:1.1;margin:0;font-weight:900}
+h2{font-size:18px;margin:0 0 12px;font-weight:900}
+.wrap{max-width:1100px;margin:0 auto;padding:16px max(4vw,14px) 60px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+label{font-size:13px;color:var(--soft);display:block;margin:10px 0 4px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:120px;resize:vertical}
+button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.main{background:#4B3832;color:#fff;border-color:#4B3832}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--mint);outline-offset:1px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button[aria-pressed=true]{background:var(--mint);color:#1f3b35;border-color:var(--mint)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+.err{color:#c8402f}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>.top{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}.top p{margin:4px 0 0;color:var(--soft);font-size:14px}</style>
+<header class="top"><div><h1>카드뉴스 메이커</h1><p>사진 위에 글자만 얹어요. 썸네일과 같은 디자인 기준.</p></div>
+<div class="seg" id="ratio"><button data-v="45" aria-pressed="true">인스타 4:5</button><button data-v="916" aria-pressed="false">쇼츠 9:16</button></div></header>
+
+<section class="box">
+<h2>1. 글 넣고 요약하기</h2>
+<div class="seg" id="ai"><button data-v="gemini">제미나이</button><button data-v="gpt">GPT</button><button data-v="upstage">업스테이지</button></div>
+<label for="src">블로그 글 붙여 넣기</label>
+<textarea id="src" placeholder="블로그 본문을 그대로 붙여 넣어요"></textarea>
+<div class="row"><div><label for="cnt">본문 장수 (표지·마무리 제외)</label><select id="cnt"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option></select></div></div>
+<div id="aiClaude" hidden><button id="runClaude" hidden></button><p id="claudeMsg"></p></div>
+<div id="aiOther" hidden style="margin-top:12px">
+<div class="seg"><button class="main" id="copyPrompt">지시문 복사</button><a id="openAi" href="https://gemini.google.com/app" target="_blank" rel="noopener"><button tabindex="-1">제미나이 열기</button></a></div>
+<p class="note" id="upNote" hidden>콘솔에서 Playground(채팅)를 열고 Solar 모델을 골라 붙여 넣어요.</p>
+<p class="note">복사한 지시문을 채팅에 붙여 넣고, 나온 답을 아래 칸에 통째로 붙여 넣어요.</p>
+<textarea id="promptBox" hidden readonly></textarea>
+<label for="paste">AI 답 붙여 넣기</label><textarea id="paste" style="min-height:90px"></textarea>
+<button id="applyPaste" style="margin-top:8px">카드에 채우기</button><p class="note" id="pasteMsg"></p>
+</div>
+</section>
+
+<section class="box">
+<h2>2. 기본 설정</h2>
+<label>블로그 테마 (썸네일 메이커와 같음)</label>
+<div class="seg" id="theme"><button data-v="tori">토리 대문 (갈색·크림)</button><button data-v="cap">캡션 띠 (크림·갈색)</button><button data-v="yw">노랑·흰색</button><button data-v="off">기본 (카테고리별 색)</button></div>
+<p class="note">테마를 고르면 카테고리와 상관없이 라벨·색 블록·번호 배지·마무리 카드 색이 통일돼요. 카드뉴스에는 캡션 띠 레이아웃이 없어서 캡션 띠는 토리 대문과 같은 색으로 나와요.</p>
+<div class="row">
+<div><label for="cat">카테고리</label><select id="cat"></select></div>
+<div><label for="wm">워터마크 (표지 오른쪽 위)</label><input id="wm" placeholder="@아이디"></div>
+</div>
+<label>본문 레이아웃 (표지는 항상 사진 전체)</label>
+<div class="seg" id="layout"><button data-v="A">A 사진 전체</button><button data-v="B">B 사진+색 블록</button><button data-v="C">C 번호 강조</button></div>
+<p class="note">A는 사진이 예쁠 때, B는 글이 중요한 리뷰·기자단, C는 베스트·코스처럼 나열할 때 좋아요.</p>
+<p class="note">마무리 카드</p>
+<div class="row">
+<div><label for="nick">닉네임</label><input id="nick" placeholder="토리네 집사"></div>
+<div><label for="blog">블로그 주소</label><input id="blog" placeholder="blog.naver.com/아이디"></div>
+<div><label for="insta">인스타 아이디</label><input id="insta" placeholder="@아이디"></div>
+<div><label for="endMain">마무리 문구</label><input id="endMain" value="더 많은 이야기는"></div>
+</div>
+<label>사진 보정 <span style="font-size:12px">(AI 생성 없음 · 색과 밝기만, 썸네일 메이커와 같은 방식)</span></label>
+<div class="seg"><button id="canonBtn" aria-pressed="true">캐논 느낌</button><button id="vividBtn" aria-pressed="true">선명하게</button></div>
+<label for="canonAmt">캐논 느낌 강도 <span id="amtOut">100</span> <span style="font-size:12px">(100 = 맥미니 앱과 같음, 썸네일 기본 170)</span></label>
+<input type="range" id="canonAmt" min="0" max="200" step="10" value="100" style="padding:0">
+<p class="note">모든 카드에 같은 강도로 적용돼요. 카드 미리보기를 누르고 있으면 원본이 보여요.</p>
+<label for="bulk">사진 한 번에 넣기 (표지부터 순서대로)</label>
+<input type="file" id="bulk" accept="image/*" multiple>
+</section>
+
+<style>.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.card canvas{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:100%;height:auto;display:block;border-radius:8px;background:#5c4e44}
+.card .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:900;font-size:14px}
+.card .hd .seg button{min-height:36px;padding:0 10px;font-size:13px}
+.ph{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px dashed var(--mintd);color:var(--mintd);font-weight:700;font-size:14px;cursor:pointer;margin-top:8px}
+.ph input{display:none}</style>
+<p class="note" id="sampleNote">아래 카드는 예시 문구예요. 요약하거나 직접 고치면 바뀌어요.</p>
+<div class="cards" id="cards"></div>
+<div style="margin-top:12px"><button id="addCard">본문 카드 추가</button></div>
+
+<section class="box">
+<h2>3. 저장하기</h2>
+<div class="seg"><button class="main" id="saveAll">전체 이미지 저장</button><button id="showImgs">이미지로 띄우기</button></div>
+<p class="note">폰: 공유 창이 뜨면 "이미지 저장"을 누르면 전체 카드가 사진 앱에 한 번에 들어가요. 컴퓨터: PNG가 다운로드 폴더에 장마다 따로 받아져요. 처음 한 번 "여러 파일 다운로드 허용"을 물으면 허용해 주세요.</p>
+<label for="caption">인스타 캡션과 해시태그</label>
+<textarea id="caption" placeholder="AI 요약을 쓰면 자동으로 채워져요. 직접 써도 돼요." style="min-height:110px"></textarea>
+<div class="seg" style="margin-top:8px"><button id="copyCap">캡션 복사</button></div>
+<p class="note" id="saveMsg">파일 이름은 카드뉴스_01.png 순서로 저장돼요.</p>
+<div id="fallback" class="cards"></div>
+</section>
+</div>
+
+<script>
+{
+const CATS={'맛집':['#C8402F','#fff'],'여행':['#E8712C','#fff'],'리뷰':['#F2B705','#111'],'영등포 기자단':['#1F5FBF','#fff'],'경제':['#1E6B4E','#fff'],'뷰티':['#B8476A','#fff'],'일상':['','']};
+const $=s=>document.querySelector(s);
+const st={theme:'tori',canon:true,vivid:true,canonAmt:100,layout:'A',ratio:'45',ai:'gemini',cat:'맛집',cards:[
+{k:'cover',sub:'합정역',main:'제주 삼다돈',desc:''},
+{k:'body',sub:'평일 저녁',main:'웨이팅 30분',desc:'7시 전에 가면 바로 앉아요'},
+{k:'body',sub:'두께부터 다른',main:'3cm 목살',desc:'직원분이 끝까지 구워 줘요'},
+{k:'body',sub:'꼭 시킬 것',main:'김치찌개',desc:'고기 먹고 마무리로 딱'},
+{k:'end',sub:'',main:'',desc:''}]};
+const keep=['theme','canon','vivid','canonAmt','layout','ai','cat','wm','nick','blog','insta','endMain','ratio'];
+try{const v=JSON.parse(localStorage.getItem('cn-set')||'{}');keep.forEach(k=>{if(v[k]!=null){if(k in st)st[k]=v[k];else{const e=$('#'+k);if(e)e.value=v[k];}}})}catch(e){}
+function save(){try{const v={};keep.forEach(k=>v[k]=(k in st)?st[k]:$('#'+k).value);localStorage.setItem('cn-set',JSON.stringify(v))}catch(e){}}
+$('#cat').innerHTML=Object.keys(CATS).map(c=>`<option>${c}</option>`).join('');$('#cat').value=st.cat;
+
+function seg(id,key,after){const el=$(id);const set=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st[key]));el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[key]=b.dataset.v;set();save();after&&after()});set()}
+seg('#ratio','ratio',drawAll);
+seg('#ai','ai',aiUI);
+seg('#layout','layout',drawAll);
+seg('#theme','theme',drawAll);
+function aiUI(){if(st.ai==='claude')st.ai='gemini';const c=false;$('#aiClaude').hidden=!c;$('#aiOther').hidden=c;const a=$('#openAi'),M={gpt:['https://chatgpt.com/','GPT 열기'],upstage:['https://console.upstage.ai/','업스테이지 콘솔 열기'],gemini:['https://gemini.google.com/app','제미나이 열기']},m=M[st.ai]||M.gemini;a.href=m[0];a.querySelector('button').textContent=m[1];$('#upNote').hidden=st.ai!=='upstage'}
+aiUI();
+
+/* 캐논 느낌 색감: blog-thumbnail-studio/studio/color.py (canon-vivid-v1)를 그대로 옮김.
+   생성·마스크·공간 편집 없이 픽셀마다 같은 규칙(3D LUT)으로 색만 바꾼다. */
+const CANON=(()=>{
+  const luma=(r,g,b)=>.2126*r+.7152*g+.0722*b;
+  const PTS=[[0,0],[.06,.045],[.18,.17],[.4,.45],[.65,.74],[.85,.91],[1,1]];
+  const curve=y=>{for(let i=0;i<PTS.length-1;i++){const[a,b]=PTS[i],[c,d]=PTS[i+1];if(y<=c)return b+(d-b)*(y-a)/(c-a)}return 1};
+  const rgb2hsv=(r,g,b)=>{const mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx;if(mn===mx)return[0,0,v];const s=(mx-mn)/mx,rc=(mx-r)/(mx-mn),gc=(mx-g)/(mx-mn),bc=(mx-b)/(mx-mn);
+    let h=r===mx?bc-gc:g===mx?2+rc-bc:4+gc-rc;h=((h/6)%1+1)%1;return[h,s,v]};
+  const hsv2rgb=(h,s,v)=>{if(s===0)return[v,v,v];const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-s*f),t=v*(1-s*(1-f));
+    switch(((i%6)+6)%6){case 0:return[v,t,p];case 1:return[q,v,p];case 2:return[p,v,t];case 3:return[p,q,v];case 4:return[t,p,v];default:return[v,p,q]}};
+  const median=a=>{a=a.slice().sort((x,y)=>x-y);const n=a.length;return n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2};
+  function settings(img){const c=document.createElement("canvas"),k=Math.min(1,160/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));
+    const x=c.getContext("2d");x.drawImage(img,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data,px=[];
+    for(let i=0;i<d.length;i+=4)px.push([d[i]/255,d[i+1]/255,d[i+2]/255]);
+    const lv=px.map(p=>luma(...p)).sort((a,b)=>a-b),n=lv.length,high=lv[Math.floor((n-1)*.95)];
+    const gamma=high<.78?Math.max(.66,Math.min(1,Math.log(.78)/Math.log(Math.max(.02,Math.min(.98,high))))):1;
+    const floor=Math.max(.6,lv[Math.floor((n-1)*.75)]),whites=px.filter(p=>{const L=luma(...p),mx=Math.max(...p);return floor<=L&&L<.985&&(mx-Math.min(...p))/Math.max(.001,mx)<=.06});
+    let gains=[1,1,1];if(whites.length>=Math.max(12,n*.008)){const w=[0,1,2].map(ch=>median(whites.map(p=>p[ch]))),neutral=Math.cbrt(w[0]*w[1]*w[2]);
+      gains=w.map(cv=>Math.max(.94,Math.min(1.06,(neutral/Math.max(.01,cv))**1.5)))}
+    return{gains,gamma}}
+  function lut({gains:g0,gamma},amount){const N=33,L=new Float32Array(N*N*N*3);
+    // 100 초과분(extra)은 화이트밸런스를 키우지 않고 캐논 특유의 명암·채도·따뜻함만 더한다 (썸네일용).
+    const extra=Math.max(0,amount-1),base=Math.min(1,amount),gains=g0;
+    for(let bi=0;bi<N;bi++)for(let gi=0;gi<N;gi++)for(let ri=0;ri<N;ri++){const o=[ri/(N-1),gi/(N-1),bi/(N-1)];
+      let rgb=o.map((cv,i)=>cv*gains[i]);let[h,s,v]=rgb2hsv(...rgb);const deg=h*360;
+      const green=Math.max(0,1-Math.abs(deg-125)/55),blue=Math.max(0,1-Math.abs(deg-220)/45),warm=Math.max(0,1-Math.abs(deg-35)/35);
+      h=((h-warm/360*(1+extra))%1+1)%1;s=Math.min(1,s*(1+.14*(1-.6*s)+.07*green+.04*blue+.03*warm)*(1+extra*(.22*(1-.5*s)+.08*warm)));rgb=hsv2rgb(h,s,v);
+      if(extra){rgb=[rgb[0]*(1+.025*extra),rgb[1]*(1+.008*extra),rgb[2]*(1-.03*extra)]} // 살짝 따뜻하게
+      const before=luma(...rgb),bc=Math.min(1,before)**gamma;let after=curve(bc);const protect=bc<.7?1:Math.max(0,1-(bc-.7)/.3);
+      after=Math.max(0,Math.min(1,after+extra*.9*(after-bc)*protect));
+      const peak=Math.max(...rgb);if(peak>.8){const t=Math.min(1,(peak-.8)/.18),hold=.8*t*t*(3-2*t);after=after*(1-hold)+Math.min(1,before)*hold} // 파스텔·진한 노랑이 바래지 않게
+      const chroma=rgb.map(cv=>(cv-before)*after/Math.max(.001,before));
+      let sc=1;for(const cv of chroma)if(cv)sc=Math.min(sc,cv>0?(1-after)/cv:-after/cv);
+      const j=((bi*N+gi)*N+ri)*3;for(let c=0;c<3;c++){const g=after+chroma[c]*sc;L[j+c]=Math.max(0,Math.min(1,o[c]+(g-o[c])*base))}}
+    return L}
+  function apply(img,strength){const st=settings(img),T=lut(st,strength/100),N=33,M=N-1;
+    const c=document.createElement("canvas"),k=Math.min(1,1600/Math.max(img.width,img.height));c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    const x=c.getContext("2d");x.drawImage(img,0,0,c.width,c.height);const id=x.getImageData(0,0,c.width,c.height),a=id.data;
+    for(let i=0;i<a.length;i+=4){const fr=a[i]/255*M,fg=a[i+1]/255*M,fb=a[i+2]/255*M,r0=Math.min(M-1,fr|0),g0=Math.min(M-1,fg|0),b0=Math.min(M-1,fb|0),dr=fr-r0,dg=fg-g0,db=fb-b0;
+      for(let ch=0;ch<3;ch++){const at=(r,g,b)=>T[((b*N+g)*N+r)*3+ch];
+        const c00=at(r0,g0,b0)*(1-dr)+at(r0+1,g0,b0)*dr,c10=at(r0,g0+1,b0)*(1-dr)+at(r0+1,g0+1,b0)*dr,c01=at(r0,g0,b0+1)*(1-dr)+at(r0+1,g0,b0+1)*dr,c11=at(r0,g0+1,b0+1)*(1-dr)+at(r0+1,g0+1,b0+1)*dr;
+        a[i+ch]=((c00*(1-dg)+c10*dg)*(1-db)+(c01*(1-dg)+c11*dg)*db)*255+.5}}
+    x.putImageData(id,0,0);return c}
+  return{apply,settings}})();
+function grade(c){c.img=c.raw&&st.canon&&st.canonAmt>0&&!c.noFix?CANON.apply(c.raw,st.canonAmt):c.raw}
+function sharpen(ctx,w,h){if(!st.vivid)return;const d=ctx.getImageData(0,0,w,h),a=d.data,o=new Uint8ClampedArray(a),R=w*4,K=.35;
+for(let yy=1;yy<h-1;yy++)for(let xx=1;xx<w-1;xx++){const i=yy*R+xx*4;for(let c=0;c<3;c++){const v=o[i+c];a[i+c]=v+K*(4*v-o[i+c-4]-o[i+c+4]-o[i+c-R]-o[i+c+R])}}ctx.putImageData(d,0,0)}
+const W=1080,H=()=>st.ratio==='45'?1350:1920,S=80;
+function fit(ctx,img){const h=H(),r=Math.max(W/img.width,h/img.height),w=img.width*r,hh=img.height*r;ctx.drawImage(img,(W-w)/2,(h-hh)/2,w,hh)}
+function font(sz,wt){return `${wt} ${sz}px 'Noto Sans KR',sans-serif`}
+function shrink(ctx,t,sz,wt,max,min){ctx.font=font(sz,wt);while(sz>min&&ctx.measureText(t).width>max){sz-=4;ctx.font=font(sz,wt)}return sz}
+function wrap(ctx,t,max){const out=[];let line='';for(const ch of t){if(ctx.measureText(line+ch).width>max&&line){out.push(line);line=ch.trim()?ch:''}else line+=ch}if(line)out.push(line);return out.slice(0,2)}
+function shadow(ctx,on){ctx.shadowColor=on?'rgba(0,0,0,.55)':'transparent';ctx.shadowBlur=on?16:0;ctx.shadowOffsetY=on?3:0}
+
+function draw(i){
+const c=st.cards[i],cv=c.cv,ctx=cv.getContext('2d'),h=H(),tall=st.ratio!=='45';
+cv.width=W;cv.height=h;
+const TM=st.theme==='tori'||st.theme==='cap',YW=st.theme==='yw';
+let [cc,ct]=CATS[st.cat];const daily=st.cat==='일상'&&!TM&&!YW;if(TM){cc='#4B3832';ct='#FFF6E5'}else if(YW){cc='#FFE14D';ct='#111'}else if(st.cat==='일상'){cc='#A5DED2';ct='#4B3832'}const L=c.k==='body'?st.layout:'A';
+const bTop=tall?1150:880,blk=cc,dark=ct!=='#fff'&&ct!=='#FFF6E5';
+if(L==='B'){ctx.save();ctx.beginPath();ctx.rect(0,0,W,bTop);ctx.clip();}
+const pic=c.cmp?c.raw:c.img;if(pic){fit(ctx,pic);if(!c.cmp&&!c.noFix)sharpen(ctx,W,L==='B'?bTop:h)}else{ctx.fillStyle=c.k==='end'?(cc||'#4B3832'):'#6b5d52';ctx.fillRect(0,0,W,h);if(c.k!=='end'){ctx.fillStyle='rgba(255,255,255,.35)';ctx.font=font(48,500);ctx.textAlign='center';ctx.fillText('사진을 넣어 주세요',W/2,h/2);ctx.textAlign='left'}}
+const gh=tall?760:500,g=ctx.createLinearGradient(0,h-gh,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.5,'rgba(0,0,0,.4)');g.addColorStop(1,'rgba(0,0,0,.72)');
+if(L==='B'){ctx.restore();ctx.fillStyle=blk;ctx.fillRect(0,bTop,W,h-bTop)}
+else if(c.img||c.k!=='end'){ctx.fillStyle=g;ctx.fillRect(0,h-gh,W,gh)}
+const top=tall?220:S,bottom=h-(tall?400:S),subCol=TM?'#FECACA':daily?'#A5DED2':'#FFE14D';
+if(c.k==='cover'&&(st.cat!=='일상'||TM||YW)){ctx.font=font(64,900);const lw=ctx.measureText(st.cat).width+56;ctx.fillStyle=cc;ctx.beginPath();ctx.roundRect(S,top,lw,104,14);ctx.fill();ctx.fillStyle=ct;ctx.textBaseline='middle';ctx.fillText(st.cat,S+28,top+54);ctx.textBaseline='alphabetic'}
+const wm=$('#wm').value.trim();
+if(c.k==='cover'&&wm){ctx.font=font(46,700);ctx.fillStyle='rgba(255,255,255,.65)';ctx.textAlign='right';shadow(ctx,1);ctx.fillText(wm,W-S,top+70);ctx.textAlign='left';shadow(ctx,0)}
+if(c.k==='body'&&L==='C'){const t=String(i).padStart(2,'0');ctx.fillStyle=blk;ctx.beginPath();ctx.roundRect(S,top,120,120,20);ctx.fill();ctx.fillStyle=ct;ctx.font=font(60,900);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,S+60,top+64);ctx.textAlign='left';ctx.textBaseline='alphabetic'}
+else if(c.k==='body'){const n=st.cards.length,p=i+1;ctx.font=font(48,700);ctx.fillStyle='#fff';ctx.textAlign='right';shadow(ctx,1);ctx.fillText(`${p} / ${n}`,W-S,top+50);ctx.textAlign='left';shadow(ctx,0)}
+let sub=c.sub,main=c.main,desc=c.desc;
+if(c.k==='end'){sub=$('#endMain').value;main=$('#nick').value||'닉네임';desc=[$('#blog').value,$('#insta').value].filter(Boolean).join('\n')}
+const onBlk=L==='B';let mainCol=onBlk?(dark?'#4B3832':TM?'#FFF6E5':'#fff'):'#fff',subC=onBlk?(dark?'#4B3832':TM?'#FECACA':'#FFE14D'):subCol;
+const plainEnd=c.k==='end'&&!c.img;if(plainEnd){mainCol=ct==='#fff'?'#fff':ct;subC=dark?'#4B3832':TM?'#FECACA':'#FFE14D'}
+const max=W-S*2-(tall?100:0);let y=bottom;shadow(ctx,!onBlk&&!plainEnd);
+let lines=[];
+if(desc){ctx.font=font(52,500);const ds=c.k==='end'?desc.split('\n'):wrap(ctx,desc,max);for(let k=ds.length-1;k>=0;k--){ctx.fillStyle=mainCol;ctx.fillText(ds[k],S,y);y-=68}y-=18}
+const ms=shrink(ctx,main,c.k==='cover'?150:(onBlk?112:128),900,max,60);ctx.fillStyle=mainCol;ctx.font=font(ms,900);if(main)ctx.fillText(main,S,y);y-=ms*1.15;
+if(sub){const ss=Math.max(48,Math.round(ms*.6));ctx.font=font(ss,900);ctx.fillStyle=onBlk&&dark?'rgba(75,56,50,.75)':subC;ctx.fillText(sub,S,y+ms*.15)}
+shadow(ctx,0);
+}
+function drawAll(){st.cards.forEach((_,i)=>draw(i))}
+
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function render(){
+const box=$('#cards');box.innerHTML='';
+st.cards.forEach((c,i)=>{
+const name=c.k==='cover'?'표지':c.k==='end'?'마무리':`본문 ${i}`;
+const d=document.createElement('div');d.className='card';
+d.innerHTML=`<div class="hd"><span>${name}</span>${c.k==='body'?`<span class="seg"><button data-a="up" aria-label="앞으로">↑</button><button data-a="dn" aria-label="뒤로">↓</button><button data-a="del">삭제</button></span>`:''}</div><canvas></canvas>
+${c.k==='end'?'<p class="note">문구는 기본 설정의 마무리 카드 칸에서 바꿔요.</p>':`<label>작은 줄</label><input data-f="sub" value="${esc(c.sub)}"><label>큰 줄 (12자 안쪽)</label><input data-f="main" value="${esc(c.main)}">${c.k==='body'?`<label>설명 한 줄</label><input data-f="desc" value="${esc(c.desc)}">`:''}`}
+<label class="ph">${c.raw?'사진 바꾸기':'사진 넣기'}<input type="file" accept="image/*"></label>${c.raw?` <button data-a="fix" aria-pressed="${!c.noFix}">${c.noFix?'이 장 보정 켜기':'이 장 보정 끄기'}</button>`:''}${c.raw&&c.k==='end'?' <button data-a="rm">사진 빼기</button>':''} <button data-a="save">이 장 저장</button>`;
+c.cv=d.querySelector('canvas');
+d.addEventListener('input',e=>{const f=e.target.dataset.f;if(f){c[f]=e.target.value;$('#sampleNote').hidden=true;draw(i)}});
+d.querySelector('input[type=file]').addEventListener('change',async e=>{const f=e.target.files[0];if(f){c.raw=await load(f);grade(c);render()}});
+d.addEventListener('click',e=>{const a=e.target.dataset.a;if(!a)return;if(a==='save'){saveOne(i);return}const L=st.cards;
+if(a==='del')L.splice(i,1);if(a==='rm'){delete c.img;delete c.raw}if(a==='fix'){c.noFix=!c.noFix;grade(c)}
+if(a==='up'&&L[i-1].k==='body')[L[i-1],L[i]]=[L[i],L[i-1]];
+if(a==='dn'&&L[i+1].k==='body')[L[i+1],L[i]]=[L[i],L[i+1]];render()});
+const cmp=v=>{if(!c.raw||c.cmp===v)return;c.cmp=v;draw(i)};c.cv.addEventListener('pointerdown',()=>cmp(true));['pointerup','pointerleave','pointercancel'].forEach(t=>c.cv.addEventListener(t,()=>cmp(false)));c.cv.addEventListener('contextmenu',e=>e.preventDefault());
+box.appendChild(d);draw(i)})}
+function load(f){return createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>new Promise((r,j)=>{const im=new Image();im.onload=()=>r(im);im.onerror=j;im.src=URL.createObjectURL(f)}))}
+
+$('#addCard').onclick=()=>{st.cards.splice(st.cards.length-1,0,{k:'body',sub:'',main:'',desc:''});render()};
+$('#bulk').onchange=async e=>{const fs=[...e.target.files];for(let k=0;k<fs.length&&k<st.cards.length;k++){st.cards[k].raw=await load(fs[k]);grade(st.cards[k])}render()};
+const regradeAll=()=>{st.cards.forEach(grade);drawAll();save()};
+const tog=(id,k)=>{const b=$(id);b.setAttribute('aria-pressed',st[k]);b.onclick=()=>{st[k]=!st[k];b.setAttribute('aria-pressed',st[k]);k==='canon'?regradeAll():(drawAll(),save())}};
+tog('#canonBtn','canon');tog('#vividBtn','vivid');
+$('#canonAmt').value=st.canonAmt;$('#amtOut').textContent=st.canonAmt;let amtT=0;
+$('#canonAmt').addEventListener('input',e=>{st.canonAmt=+e.target.value;$('#amtOut').textContent=st.canonAmt;clearTimeout(amtT);amtT=setTimeout(regradeAll,150)});
+$('#cat').onchange=e=>{st.cat=e.target.value;save();drawAll()};
+['wm','nick','blog','insta','endMain'].forEach(k=>$('#'+k).addEventListener('input',()=>{save();drawAll()}));
+
+function prompt(){const n=$('#cnt').value;return `아래 블로그 글을 인스타 카드뉴스로 나눠 줘.
+규칙
+- 표지 1장 + 본문 ${n}장
+- main(큰 줄): 핵심 단어, 공백 포함 12자 이내. 제목을 그대로 옮기지 말 것
+- sub(작은 줄): 지역·브랜드·상황, 10자 이내
+- desc(설명, 본문만): 사진을 보며 읽을 한 줄, 22자 이내
+- 이모지, !!, ★ 같은 기호 금지. 글에 없는 내용 지어내지 말 것
+- 아래 JSON 형식으로만 답할 것. 다른 말은 쓰지 말 것
+- caption: 인스타 캡션 3~5줄. 글쓴이 말투로, 과장 없이. 마지막 줄에 "자세한 후기는 블로그에" 정도로 안내
+- hashtags: 관련 해시태그 8~12개 (지역·메뉴·카테고리 위주, # 포함)
+{"cover":{"sub":"","main":""},"cards":[{"sub":"","main":"","desc":""}],"caption":"","hashtags":[]}
+
+블로그 글
+"""
+${$('#src').value.trim()}
+"""`}
+function apply(raw){const m=String(raw).match(/\{[\s\S]*\}/);if(!m)throw new Error('JSON을 찾지 못했어요');const j=JSON.parse(m[0]);
+const s=v=>String(v||'').slice(0,40);const L=[{k:'cover',sub:s(j.cover&&j.cover.sub),main:s(j.cover&&j.cover.main),desc:''}];
+(j.cards||[]).forEach(c=>L.push({k:'body',sub:s(c.sub),main:s(c.main),desc:s(c.desc)}));
+L.forEach((c,k)=>{const o=st.cards[k];if(o&&o.raw&&o.k!=='end'){c.raw=o.raw;c.img=o.img;c.noFix=o.noFix}});
+const end=st.cards.find(c=>c.k==='end')||{};L.push({k:'end',sub:'',main:'',desc:'',img:end.img,raw:end.raw,noFix:end.noFix});
+st.cards=L;$('#sampleNote').hidden=true;
+if(j.caption||j.hashtags){const tags=Array.isArray(j.hashtags)?j.hashtags.join(' '):String(j.hashtags||'');$('#caption').value=[String(j.caption||'').trim(),tags.trim()].filter(Boolean).join('\n\n')}
+render()}
+function needSrc(msg){if(!$('#src').value.trim()){msg.textContent='블로그 글을 먼저 붙여 넣어 주세요.';msg.className='note err';return true}return false}
+$('#src').addEventListener('input',()=>{$('#claudeMsg').textContent='';$('#pasteMsg').textContent=''});
+
+$('#copyPrompt').onclick=async()=>{const msg=$('#pasteMsg');if(needSrc(msg))return;const p=prompt();
+try{await navigator.clipboard.writeText(p);msg.className='note';msg.textContent='복사했어요. 채팅에 붙여 넣어 주세요.'}
+catch(e){const b=$('#promptBox');b.hidden=false;b.value=p;b.select();msg.className='note';msg.textContent='자동 복사가 막혀서 위 칸에 띄웠어요. 길게 눌러 복사해 주세요.'}};
+$('#applyPaste').onclick=()=>{const msg=$('#pasteMsg');try{apply($('#paste').value);msg.className='note';msg.textContent='카드를 채웠어요.'}catch(e){msg.className='note err';msg.textContent='답에서 카드 형식을 찾지 못했어요. AI 답을 통째로 붙여 넣어 주세요.'}};
+
+let sample=null,dl=null;/*github*/
+Promise.resolve(null).then(s=>{sample=s;if(!s){$('#runClaude').hidden=true;0}}).catch(()=>{});
+Promise.resolve(null).then(d=>{dl=d}).catch(()=>{});
+$('#runClaude').onclick=async()=>{const msg=$('#claudeMsg');if(needSrc(msg))return;if(!sample)return;
+const b=$('#runClaude');b.disabled=true;msg.className='note';msg.textContent='요약하는 중이에요…';
+try{const r=await sample(prompt(),{modelTier:'quick'});apply(r.text);msg.textContent='카드를 채웠어요. 문구는 아래에서 고칠 수 있어요.'}
+catch(e){msg.className='note err';msg.textContent=e&&e.code==='rate_limited'?'잠시 뒤 다시 눌러 주세요.':e&&e.code==='not_granted'?'Claude 사용이 허락되지 않았어요. 다른 AI를 골라 주세요.':'요약하지 못했어요. 다시 눌러 주세요.'}
+b.disabled=false};
+
+function blob(cv){return new Promise(r=>cv.toBlob(r,'image/png'))}
+$('#copyCap').onclick=async()=>{const t=$('#caption').value.trim(),msg=$('#saveMsg');if(!t){msg.className='note err';msg.textContent='캡션을 먼저 써 주세요.';return}
+try{await navigator.clipboard.writeText(t);msg.className='note';msg.textContent='캡션을 복사했어요. 인스타에 붙여 넣어 주세요.'}catch(e){const c=$('#caption');c.focus();c.select();msg.className='note';msg.textContent='자동 복사가 막혀서 캡션을 선택해 뒀어요. 길게 눌러 복사해 주세요.'}};
+try{$('#caption').value=localStorage.getItem('cn-cap')||''}catch(e){}
+$('#caption').addEventListener('input',e=>{try{localStorage.setItem('cn-cap',e.target.value)}catch(_){}});
+const fname=i=>`카드뉴스_${String(i+1).padStart(2,'0')}.png`;
+function showImgs(only){const fb=$('#fallback');fb.innerHTML='';(only==null?st.cards.map((_,i)=>i):[only]).forEach(async i=>{draw(i);const b=await blob(st.cards[i].cv);
+const d=document.createElement('div');d.className='card';const im=document.createElement('img');im.src=URL.createObjectURL(b);im.style.width='100%';im.alt=fname(i);const t=document.createElement('p');t.className='note';t.textContent=fname(i)+' · 길게 눌러 사진에 저장';d.append(im,t);fb.append(d)});
+const msg=$('#saveMsg');msg.className='note';msg.textContent='아래 이미지를 하나씩 길게 눌러 "사진에 저장"을 골라 주세요.'}
+async function files(list){const out=[];for(const i of list){draw(i);const b=await blob(st.cards[i].cv);out.push(new File([b],fname(i),{type:'image/png'}))}return out}
+const mobile=/iPhone|iPad|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+function dlFile(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function saveList(list){const msg=$('#saveMsg');msg.className='note';msg.textContent='이미지를 만드는 중이에요…';const fs=await files(list);
+if(mobile&&navigator.canShare&&navigator.canShare({files:fs})){try{await navigator.share({files:fs});msg.textContent=`${fs.length}장을 보냈어요. "이미지 저장"을 골랐다면 사진 앱에 들어가 있어요.`}catch(e){if(e&&e.name==='AbortError')msg.textContent='저장을 취소했어요.';else showImgs(list.length===1?list[0]:null)}return}
+if(mobile){showImgs(list.length===1?list[0]:null);return}
+for(const f of fs){dlFile(f);await new Promise(r=>setTimeout(r,350))}msg.textContent=`${fs.length}장을 다운로드 폴더에 저장했어요.`}
+const saveOne=i=>saveList([i]);
+$('#saveAll').onclick=()=>saveList(st.cards.map((_,i)=>i));
+$('#showImgs').onclick=()=>showImgs();
+document.fonts.load("900 60px 'Noto Sans KR'").then(()=>document.fonts.load("500 60px 'Noto Sans KR'")).finally(render);
+render();
+}
+</script>
+</body>
+</html>

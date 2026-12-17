@@ -441,7 +441,7 @@ const HOOK_FONTS=[["auto","기본"],["Black Han Sans","블랙한산스"],["Bagel
 const HOOK_POS=[["mr","오른쪽 중간"],["tr","오른쪽 위"],["mc","가운데"],["ml","왼쪽 중간"]];
 const HOOK_COLS=[["#FFE14D","노랑"],["#FF4D4D","빨강"],["cat","카테고리색"],["#FFFFFF","흰색"]];
 function caption(c,ls){ // L 캡션 카드: 바탕 여백 + 위쪽만 둥근 사진 액자(얇은 테두리) + 아래 태그·제목 + 얇은 밑줄
-  const TM=theme==="cap"||theme==="tori",bg="#FFFFFF";let ink=TM?TORI.brown:"#1F3B36",acc=TM?TORI.caramel:"#8A8A8A",line=TM?"rgba(75,56,50,.35)":"rgba(0,0,0,.22)";
+  const TM=theme==="cap"||theme==="tori",GR=theme==="capg",bg="#FFFFFF";let ink=GR?"#2E5A3A":TM?TORI.brown:"#1F3B36",acc=GR?"#7A9E5E":TM?TORI.caramel:"#8A8A8A",line=GR?"rgba(46,90,58,.32)":TM?"rgba(75,56,50,.35)":"rgba(0,0,0,.22)";
   const pl=plain(ls),title=(pl.length>1?pl.slice(1).join(" "):pl[0]||"").trim(),tag=(pl.length>1?pl[0]:$("label").value).trim();
   const m=54,cap=250,x=m,y=m,w=S-2*m,h=S-m-cap-y,r=46;
   ctx.fillStyle=bg;ctx.fillRect(0,0,S,S);
@@ -580,7 +580,7 @@ function recall(){try{const m=(JSON.parse(localStorage.getItem("thumbCat")||"{}"
   $("label").value=m.label??CATS[cat].label;preset=m.preset||"auto";mf=m.mf||"auto";sizeMode=m.sizeMode||"top";hookStyle=m.hookStyle||"diecut";hookFont=m.hookFont||"auto";hookPos=m.hookPos||"mr";hookCol=m.hookCol||"#FFE14D";band=m.band||CATS[cat].band||"off";vivid=m.vivid!==false;$("vividBtn").setAttribute("aria-pressed",vivid);bigC=m.bigC||"#FFE14D";tc=m.tc||"auto";ec=m.ec||"auto";baBg=m.bg||m.baBg||baBg;if(m.baTop!=null)$("baTop").value=m.baTop;if(m.baSub!=null)$("baSub").value=m.baSub;syncChips();return true}catch(e){return false}}
 function draw(skipVars){
   const c=CATS[cat];let p=effPreset(c,preset);
-  if(preset==="auto"&&p!=="E"&&theme!=="off")p=theme==="tori"?"B":theme==="cap"?"L":"A"; // 테마 = 모든 카테고리 같은 배치
+  if(preset==="auto"&&p!=="E"&&theme!=="off")p=theme==="tori"?"B":(theme==="cap"||theme==="capg")?"L":"A"; // 테마 = 모든 카테고리 같은 배치
   $("fileBox2").hidden=p!=="E";$("bgBox").hidden=p!=="E";$("baBox").hidden=p!=="E";$("baBox").style.display=p==="E"?"grid":"none";
   $("labLabel").textContent=p==="E"?"하단 문구 (매장명 등)":"라벨 문구";$("fileTxt").textContent=p==="E"?(photo?"BEFORE 사진 바꾸기":"BEFORE 사진 고르기"):(photo?"사진 바꾸기":"사진 고르기");
   render({p,yw:preset==="auto"});
@@ -600,8 +600,8 @@ $("photo2").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return
 try{const w=JSON.parse(localStorage.getItem("thumbWm")||"{}");if(w.t)$("wmText").value=w.t;if(w.pos)wmPos=w.pos;if(w.op)$("wmOp").value=w.op;if(w.sz)$("wmSize").value=w.sz;
   if(w.logo){const im=new Image();im.onload=()=>{logo=im;$("logoTxt").textContent="로고 바꾸기";draw()};im.src=w.logo}}catch(e){}
 chips($("bgs"),BGS.map(([k,t])=>[k,`<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${k};border:1px solid #0003;vertical-align:-3px;margin-right:6px"></span>${t}`]),baBg,k=>{baBg=k;draw()});
-chips($("capCols"),[["none","없음(흰색)"],["#FFF6E5","크림"],["#FECACA","핑크"],["#CDEBE3","민트"],["#DBD7F2","라벤더"],["#4B3832","갈색"]],capCol,k=>{capCol=k;try{localStorage.setItem("thumbCapCol",k)}catch(e){}draw()});
-chips($("themes"),[["tori","토리 대문 (갈색·크림)"],["cap","캡션 띠 (크림·갈색)"],["yw","노랑·흰색 (눈에 확)"],["off","기본 (카테고리별 색)"]],theme,k=>{theme=k;try{localStorage.setItem("thumbTheme",k)}catch(e){}draw()});
+chips($("capCols"),[["none","없음(흰색)"],["#FFF6E5","크림"],["#FECACA","핑크"],["#CDEBE3","민트"],["#DBD7F2","라벤더"],["#E4EFDC","연두"],["#4B3832","갈색"],["#2E5A3A","진녹색"]],capCol,k=>{capCol=k;try{localStorage.setItem("thumbCapCol",k)}catch(e){}draw()});
+chips($("themes"),[["tori","토리 대문 (갈색·크림)"],["cap","캡션 띠 (크림·갈색)"],["capg","캡션 띠 · 녹색 (여행)"],["yw","노랑·흰색 (눈에 확)"],["off","기본 (카테고리별 색)"]],theme,k=>{theme=k;try{localStorage.setItem("thumbTheme",k)}catch(e){}draw()});
 chips($("hookStyles"),HOOK_STYLES,hookStyle,k=>{hookStyle=k;draw()});
 chips($("hookFonts"),HOOK_FONTS.map(([k,t])=>[k,`<span style="font-family:${k==="auto"?"'Noto Sans KR'":`'${k}'`}">${t}</span>`]),hookFont,k=>{hookFont=k;draw()});
 chips($("hookPos"),HOOK_POS,hookPos,k=>{hookPos=k;draw()});
